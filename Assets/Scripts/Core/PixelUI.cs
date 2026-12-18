@@ -29,7 +29,7 @@ namespace FakeItTillYouCrash.Core
 
         public static void EnsureEventSystem()
         {
-            if (UnityEngine.Object.FindFirstObjectByType<EventSystem>() != null) return;
+            if (UnityEngine.Object.FindAnyObjectByType<EventSystem>() != null) return;
             var go = new GameObject("EventSystem", typeof(EventSystem));
 #if ENABLE_INPUT_SYSTEM
             var m = go.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
@@ -122,7 +122,8 @@ namespace FakeItTillYouCrash.Core
 
         /// <summary>Ortalanmış yazılı piksel buton (ana menüdeki stil).</summary>
         public static PixelButton Button(Transform parent, string name, float x, float y, int w, int h, string text,
-                                         Action onClick, ChipAudio audio, Navigation.Mode nav = Navigation.Mode.Horizontal)
+                                         Action onClick, ChipAudio audio, Navigation.Mode nav = Navigation.Mode.Horizontal,
+                                         Action onHover = null)
         {
             ButtonSet set;
             int key = w * 1000 + h;
@@ -149,7 +150,11 @@ namespace FakeItTillYouCrash.Core
             btn.LabelShadow = Lbl(content, "Shadow", text, w / 2f + 1, ty + 1, 1, Pal.Ink, null, null, true);
             btn.Label = Lbl(content, "Label", text, w / 2f, ty, 1, new Color32(255, 255, 255, 255), null, null, true);
 
-            btn.Hovered = () => { if (!Silent && audio != null) audio.Hover(); };
+            btn.Hovered = () =>
+            {
+                if (!Silent && audio != null) audio.Hover();
+                if (onHover != null) onHover();
+            };
             btn.Clicked = () =>
             {
                 if (audio != null) audio.Click();

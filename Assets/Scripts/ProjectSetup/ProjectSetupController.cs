@@ -12,15 +12,17 @@ using UnityEngine.InputSystem;
 namespace FakeItTillYouCrash.ProjectSetup
 {
     /// <summary>
-    /// GDD 4.1 - Adım 1 (IDENTITY): oyuncu projesine isim ve detaylı açıklama yazar.
+    /// GDD 4.1 - Proje kurulumu (iki adım, aynı sahne):
+    ///   [1] IDENTITY  : proje adı + detaylı açıklama (serbest metin)
+    ///   [2] CORE TAGS : Sektör + Donanım Modülü + Yazılım Çekirdeği
     /// Ana menüyle aynı yaklaşım: sahnede tek GameObject + bu bileşen; tüm piksel arayüz kodla üretilir.
-    /// Ekran: oyun içi bilgisayarın masaüstü (NEW_PROJECT.EXE + canlı sosyal medya önizlemesi + haber bandı).
+    /// Ekran: oyun içi bilgisayarın masaüstü (NEW_PROJECT.EXE + sosyal medya önizlemesi + haber bandı).
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class ProjectSetupController : MonoBehaviour
     {
         [Header("Scene flow")]
-        [Tooltip("NEXT ile yüklenecek sahne (Build Settings'te olmalı).")]
+        [Tooltip("LAUNCH ile yüklenecek sahne (Build Settings'te olmalı).")]
         public string nextSceneName = "GameScene";
         [Tooltip("BACK / ESC ile dönülecek sahne.")]
         public string backSceneName = "MainMenu";
@@ -36,9 +38,14 @@ namespace FakeItTillYouCrash.ProjectSetup
         const int PwX = 424, PwY = 16, PwW = 196, PwH = 232;
         const int NwX = 424, NwY = 256, NwW = 196, NwH = 62;
         const int FieldX = 14, FieldW = 364, NameY = 58, NameH = 22, DescY = 114, DescH = 76;
-        const int PostChars = 30, PostLines = 10;
+        const int PostChars = 30, PostLines = 10, PostBodyY = 66;
         const int TickerX = 6, TickerY = 36, TickerW = 184, TickerH = 12;
         const int LineStep = PixelFont.CellH + PixelFont.LineGap;
+        // adım 2
+        const int RowY0 = 46, RowStep = 44, CardH = 22, CardGap = 4;
+        const int InfoY = 178, InfoH = 72, InfoLines = 5;
+
+        static readonly Color32 CardText = new Color32(201, 211, 255, 255);
 
         static readonly HashSet<string> BuzzWords = new HashSet<string>
         {
@@ -71,6 +78,8 @@ namespace FakeItTillYouCrash.ProjectSetup
             "TICKETTITAN|A BOT THAT AUTO-CLOSES SUPPORT TICKETS. SOMETIMES EVEN THE RIGHT ONES."
         };
 
+        const string DefaultBlurb = "PICK ONE CARD PER ROW. YOUR TAGS SHAPE EVERY PUZZLE.";
+
         sealed class Field
         {
             public string Value = "";
@@ -84,19 +93,39 @@ namespace FakeItTillYouCrash.ProjectSetup
             public float ErrT;
         }
 
+        sealed class TagRow
+        {
+            public string Title;
+            public TagOption[] Options;
+            public PixelButton[] Cards;
+            public Sprite[] OrigNormal, OrigHover;
+            public Sprite SelNormal, SelHover;
+            public PText Header, Value;
+            public int Sel = -1;
+            public float ErrT;
+            public bool ErrOn;
+            public string Id { get { return Sel >= 0 ? Options[Sel].Id : ""; } }
+            public TagOption Chosen { get { return Sel >= 0 ? Options[Sel] : null; } }
+        }
+
         // ---- çalışma zamanı referansları
         RectTransform _frame;
         ChipAudio _audio;
         Field _name, _desc, _focus;
         readonly List<GameObject> _windows = new List<GameObject>();
         PixelButton _btnBack, _btnIdea, _btnNext;
-        GameObject _lastSelected;
+        GameObject _lastSelected, _step1Root, _step2Root;
+        PText _stepLbl1, _stepLbl2;
+        int _step = 1;
         Image[] _hypeSegs;
         PText _mood;
         int _hype = -1;
+        TagRow[] _rows;
+        PText[] _info;
+        string _hoverBlurb;
         Image _avatar;
         string _avatarSeed;
-        PText _postName, _postHandle, _postBody, _ticker, _toast, _clock;
+        PText _postName, _postHandle, _postBody, _postTags, _ticker, _toast, _clock;
         Image _liveDot;
         float _tickerX = TickerW, _toastT;
         string _clockStr;
@@ -105,6 +134,10 @@ namespace FakeItTillYouCrash.ProjectSetup
         float _t0, _caretT, _bsNext;
         bool _introDone, _leaving;
         int _lastIdea = -1;
+
+        TagRow SectorRow { get { return _rows[0]; } }
+        TagRow HardwareRow { get { return _rows[1]; } }
+        TagRow SoftwareRow { get { return _rows[2]; } }
 
         // =====================================================================
         //  KURULUM
@@ -133,8 +166,13 @@ namespace FakeItTillYouCrash.ProjectSetup
             _desc.Value = Clip(GameSession.DraftDescription, DescMax);
             RenderField(_name);
             RenderField(_desc);
+            RestoreTag(SectorRow, GameSession.DraftSector);
+            RestoreTag(HardwareRow, GameSession.DraftHardware);
+            RestoreTag(SoftwareRow, GameSession.DraftSoftware);
+            UpdateInfo();
             RefreshDerived();
 
+            ShowStep(1);
             foreach (var w in _windows) w.SetActive(false);
             if (playMusic) _audio.StartMusic();
         }
@@ -170,37 +208,91 @@ namespace FakeItTillYouCrash.ProjectSetup
             var win = MakeWindow("MainWindowGroup", MwX, MwY, MwW, MwH, "NEW_PROJECT.EXE");
 
             // adım göstergesi
-            PixelUI.Lbl(win, "Step1", "[1] IDENTITY", 14, 22, 1, Pal.Cyan);
+            _stepLbl1 = PixelUI.Lbl(win, "Step1", "[1] IDENTITY", 14, 22, 1, Pal.Cyan);
             PixelUI.Lbl(win, "StepArrow", ">", 92, 22, 1, Pal.Grey);
-            PixelUI.Lbl(win, "Step2", "[2] CORE TAGS", 104, 22, 1, Pal.Grey);
+            _stepLbl2 = PixelUI.Lbl(win, "Step2", "[2] CORE TAGS", 104, 22, 1, Pal.Grey);
             PixelUI.Block("StepLine", win, 10, 38, MwW - 20, 1, Pal.Dim);
 
-            // isim
-            PixelUI.Lbl(win, "LName", "PROJECT NAME", FieldX, 46, 1, Pal.TextLight);
-            _name = MakeField(win, "NameField", FieldX, NameY, FieldW, NameH, NameMax, false, "TYPE YOUR STARTUP'S NAME...", 46);
-            PixelUI.Lbl(win, "HName", "SHOWN IN ADS, NEWS AND INVESTOR PITCHES.", FieldX, 84, 1, Pal.Grey);
+            _step1Root = PixelUI.Rt("Step1Identity", win, Vector2.zero, new Vector2(MwW, MwH)).gameObject;
+            _step2Root = PixelUI.Rt("Step2CoreTags", win, Vector2.zero, new Vector2(MwW, MwH)).gameObject;
+            BuildStep1(_step1Root.transform);
+            BuildStep2(_step2Root.transform);
 
-            // açıklama
-            PixelUI.Lbl(win, "LDesc", "PITCH / DESCRIPTION", FieldX, 102, 1, Pal.TextLight);
-            _desc = MakeField(win, "DescField", FieldX, DescY, FieldW, DescH, DescMax, true, "WHAT DOES IT DO? WHO IS IT FOR? WHY NOW?", 102);
-            PixelUI.Lbl(win, "HDesc", "TIP: KEEP IT PUNCHY. INVESTORS ONLY SKIM.", FieldX, 194, 1, Pal.Grey);
-
-            // hype-o-metre (kozmetik)
-            PixelUI.Block("Line2", win, 10, 210, MwW - 20, 1, Pal.Dim);
-            PixelUI.Lbl(win, "LHype", "HYPE-O-METER", FieldX, 218, 1, Pal.TextLight);
-            _hypeSegs = new Image[10];
-            for (int i = 0; i < 10; i++)
-                _hypeSegs[i] = PixelUI.Block("Hype" + i, win, 100 + i * 10, 219, 8, 9, Pal.Dim);
-            _mood = PixelUI.Lbl(win, "Mood", Moods[0], FieldX, 234, 1, Pal.Grey);
-
-            // butonlar
+            // ortak butonlar
             PixelUI.Block("Line3", win, 10, 256, MwW - 20, 1, Pal.Dim);
-            _btnBack = PixelUI.Button(win, "BtnBack", 14, 266, 90, 22, "< BACK", Back, _audio);
-            _btnIdea = PixelUI.Button(win, "BtnIdea", 130, 266, 132, 22, "RANDOM IDEA", RandomIdea, _audio);
-            _btnNext = PixelUI.Button(win, "BtnNext", 288, 266, 90, 22, "NEXT >", Next, _audio);
+            _btnBack = PixelUI.Button(win, "BtnBack", 14, 266, 90, 22, "< BACK", Back, _audio, Navigation.Mode.Automatic);
+            _btnIdea = PixelUI.Button(win, "BtnIdea", 130, 266, 132, 22, "RANDOM IDEA", RandomIdea, _audio, Navigation.Mode.Automatic);
+            _btnNext = PixelUI.Button(win, "BtnNext", 288, 266, 90, 22, "NEXT >", Next, _audio, Navigation.Mode.Automatic);
         }
 
-        Field MakeField(RectTransform win, string name, int x, int y, int w, int h, int max, bool multi, string placeholder, int counterY)
+        void BuildStep1(Transform root)
+        {
+            // isim
+            PixelUI.Lbl(root, "LName", "PROJECT NAME", FieldX, 46, 1, Pal.TextLight);
+            _name = MakeField(root, "NameField", FieldX, NameY, FieldW, NameH, NameMax, false, "TYPE YOUR STARTUP'S NAME...", 46);
+            PixelUI.Lbl(root, "HName", "SHOWN IN ADS, NEWS AND INVESTOR PITCHES.", FieldX, 84, 1, Pal.Grey);
+
+            // açıklama
+            PixelUI.Lbl(root, "LDesc", "PITCH / DESCRIPTION", FieldX, 102, 1, Pal.TextLight);
+            _desc = MakeField(root, "DescField", FieldX, DescY, FieldW, DescH, DescMax, true, "WHAT DOES IT DO? WHO IS IT FOR? WHY NOW?", 102);
+            PixelUI.Lbl(root, "HDesc", "TIP: KEEP IT PUNCHY. INVESTORS ONLY SKIM.", FieldX, 194, 1, Pal.Grey);
+
+            // hype-o-metre (kozmetik)
+            PixelUI.Block("Line2", root, 10, 210, MwW - 20, 1, Pal.Dim);
+            PixelUI.Lbl(root, "LHype", "HYPE-O-METER", FieldX, 218, 1, Pal.TextLight);
+            _hypeSegs = new Image[10];
+            for (int i = 0; i < 10; i++)
+                _hypeSegs[i] = PixelUI.Block("Hype" + i, root, 100 + i * 10, 219, 8, 9, Pal.Dim);
+            _mood = PixelUI.Lbl(root, "Mood", Moods[0], FieldX, 234, 1, Pal.Grey);
+        }
+
+        void BuildStep2(Transform root)
+        {
+            _rows = new[]
+            {
+                MakeTagRow(root, 0, "SECTOR", ProjectTags.Sectors),
+                MakeTagRow(root, 1, "HARDWARE MODULE", ProjectTags.Hardware),
+                MakeTagRow(root, 2, "SOFTWARE CORE", ProjectTags.Software)
+            };
+
+            // plan önizlemesi: etiketlerin bulmacalara yansıması
+            PixelUI.Pic("InfoBox", root, PixelUI.FieldSprite(FieldW, InfoH, Pal.Edge), FieldX, InfoY);
+            _info = new PText[InfoLines];
+            Color32[] cols = { Pal.TextLight, Pal.Amber, Pal.Cyan, Pal.Cyan, Pal.Cyan };
+            for (int i = 0; i < InfoLines; i++)
+                _info[i] = PixelUI.Lbl(root, "Info" + i, " ", FieldX + 6, InfoY + 4 + i * LineStep, 1, cols[i]);
+        }
+
+        TagRow MakeTagRow(Transform root, int r, string title, TagOption[] opts)
+        {
+            var row = new TagRow { Title = title, Options = opts };
+            int y = RowY0 + r * RowStep;
+            row.Header = PixelUI.Lbl(root, "Row" + r + "Title", title, FieldX, y, 1, Pal.TextLight);
+            row.Value = PixelUI.Lbl(root, "Row" + r + "Value", "NOT SET", 0, y, 1, Pal.Grey);
+
+            int n = opts.Length;
+            int w = (FieldW - CardGap * (n - 1)) / n;
+            row.Cards = new PixelButton[n];
+            row.OrigNormal = new Sprite[n];
+            row.OrigHover = new Sprite[n];
+            row.SelNormal = SelectedCardSprite(w, CardH, false);
+            row.SelHover = SelectedCardSprite(w, CardH, true);
+            for (int i = 0; i < n; i++)
+            {
+                int idx = i;
+                var opt = opts[i];
+                var b = PixelUI.Button(root, "Row" + r + "Card" + i, FieldX + i * (w + CardGap), y + 12, w, CardH, opt.Label,
+                                       () => SelectTag(row, idx, true), _audio, Navigation.Mode.Automatic,
+                                       () => { _hoverBlurb = opt.Blurb; UpdateInfo(); });
+                row.Cards[i] = b;
+                row.OrigNormal[i] = b.SpNormal;
+                row.OrigHover[i] = b.SpHover;
+            }
+            RefreshRow(row);
+            return row;
+        }
+
+        Field MakeField(Transform win, string name, int x, int y, int w, int h, int max, bool multi, string placeholder, int counterY)
         {
             var f = new Field { Max = max, Multi = multi };
             f.PerLine = (w - 12) / PixelFont.Advance;
@@ -238,7 +330,8 @@ namespace FakeItTillYouCrash.ProjectSetup
             _avatar = PixelUI.Pic("Avatar", win, Identicon(_avatarSeed), 8, 40);
             _postName = PixelUI.Lbl(win, "PName", " ", 30, 39, 1, Pal.Cyan);
             _postHandle = PixelUI.Lbl(win, "PHandle", " ", 30, 50, 1, Pal.Grey);
-            _postBody = PixelUI.Lbl(win, "PBody", " ", 8, 66, 1, Pal.TextLight);
+            _postBody = PixelUI.Lbl(win, "PBody", " ", 8, PostBodyY, 1, Pal.TextLight);
+            _postTags = PixelUI.Lbl(win, "PTags", " ", 8, PostBodyY, 1, Pal.Magenta);
             PixelUI.Block("PLine2", win, 6, 192, PwW - 12, 1, Pal.Dim);
             PixelUI.Lbl(win, "PStats", "LIKES 0   SHARES 0", 8, 197, 1, Pal.Magenta);
             PixelUI.Lbl(win, "PNote", "GOES LIVE ON LAUNCH DAY.", 8, 211, 1, Pal.Grey);
@@ -279,11 +372,118 @@ namespace FakeItTillYouCrash.ProjectSetup
         }
 
         // =====================================================================
-        //  METİN ALANLARI
+        //  ADIMLAR
+        // =====================================================================
+        void ShowStep(int s)
+        {
+            _step = s;
+            _step1Root.SetActive(s == 1);
+            _step2Root.SetActive(s == 2);
+            PixelUI.Recolor(_stepLbl1, s == 1 ? Pal.Cyan : Pal.Green);
+            PixelUI.Recolor(_stepLbl2, s == 2 ? Pal.Cyan : Pal.Grey);
+            _btnIdea.SetLabel(s == 1 ? "RANDOM IDEA" : "RANDOM PICK");
+            _btnNext.SetLabel(s == 1 ? "NEXT >" : "LAUNCH >");
+        }
+
+        void GoStep(int s)
+        {
+            Unfocus();
+            ShowStep(s);
+            _hoverBlurb = null;
+            UpdateInfo();
+            _audio.Tick();
+            if (s == 1)
+            {
+                Focus(_name.Value.Length == 0 || _desc.Value.Length > 0 ? _name : _desc);
+            }
+            else
+            {
+                var row = SectorRow;
+                PixelUI.SelectSilently(row.Cards[Mathf.Max(0, row.Sel)]);
+            }
+        }
+
+        // =====================================================================
+        //  ETIKETLER (adım 2)
+        // =====================================================================
+        void RestoreTag(TagRow row, string id)
+        {
+            row.Sel = ProjectTags.IndexOf(row.Options, id);
+            RefreshRow(row);
+        }
+
+        void SelectTag(TagRow row, int idx, bool fromPlayer)
+        {
+            if (_leaving) return;
+            row.Sel = idx;
+            row.ErrT = 0f;
+            RefreshRow(row);
+            GameSession.DraftSector = SectorRow.Id;
+            GameSession.DraftHardware = HardwareRow.Id;
+            GameSession.DraftSoftware = SoftwareRow.Id;
+            if (fromPlayer) _hoverBlurb = row.Options[idx].Blurb;
+            UpdateInfo();
+            RefreshDerived();
+        }
+
+        void RefreshRow(TagRow row)
+        {
+            for (int i = 0; i < row.Cards.Length; i++)
+            {
+                bool on = i == row.Sel;
+                var b = row.Cards[i];
+                b.SpNormal = on ? row.SelNormal : row.OrigNormal[i];
+                b.SpHover = on ? row.SelHover : row.OrigHover[i];
+                b.TextNormal = on ? Pal.Cyan : CardText;
+                b.Refresh();
+            }
+            var chosen = row.Chosen;
+            PixelUI.Recolor(row.Value, chosen != null ? Pal.Cyan : Pal.Grey);
+            row.Value.Set(chosen != null ? chosen.Label : "NOT SET");
+            row.Value.Move(FieldX + FieldW - row.Value.Width, row.Value.Y);
+            row.ErrOn = false;
+            PixelUI.Recolor(row.Header, Pal.TextLight);
+        }
+
+        void RandomTags()
+        {
+            foreach (var row in _rows) SelectTag(row, Random.Range(0, row.Options.Length), false);
+            _hoverBlurb = null;
+            UpdateInfo();
+        }
+
+        /// <summary>Seçilen etiketlerin bulmacalara nasıl yansıyacağını gösteren mini plan.</summary>
+        void UpdateInfo()
+        {
+            if (_info == null) return;
+            var lx = ProjectTags.Lexicon(SectorRow.Id, HardwareRow.Id, SoftwareRow.Id);
+            _info[0].Set(_hoverBlurb ?? DefaultBlurb);
+            _info[1].Set("CIRCUIT: VCC > " + lx.Device + " > " + lx.Chip + "." + lx.Pin + " > GND");
+            _info[2].Set("CODE: " + lx.Function + "(" + lx.Collection + ") {");
+            _info[3].Set("  IF (" + lx.Reading + " > " + lx.Limit + ") " + lx.Action + "();");
+            _info[4].Set("}");
+        }
+
+        void UpdateRowErrors(float dt)
+        {
+            if (_rows == null) return;
+            foreach (var row in _rows)
+            {
+                if (row.ErrT <= 0f) continue;
+                row.ErrT -= dt;
+                bool on = row.ErrT > 0f && ((int)(row.ErrT * 10f)) % 2 == 0;
+                if (on == row.ErrOn) continue;
+                row.ErrOn = on;
+                PixelUI.Recolor(row.Header, on ? Pal.Red : Pal.TextLight);
+            }
+        }
+
+        // =====================================================================
+        //  METIN ALANLARI (adım 1)
         // =====================================================================
         void Focus(Field f)
         {
-            if (_leaving || f == null) return;
+            if (_leaving || f == null || _step != 1) return;
             _caretT = Time.unscaledTime;
             if (_focus == f) return;
             _focus = f;
@@ -477,20 +677,37 @@ namespace FakeItTillYouCrash.ProjectSetup
             _postName.Set(shown);
             _postHandle.Set("@" + Handle(n));
 
+            // etiket satırı (seçilenler)
+            var tagText = new StringBuilder();
+            if (_rows != null)
+                foreach (var row in _rows)
+                    if (row.Chosen != null)
+                    {
+                        if (tagText.Length > 0) tagText.Append(' ');
+                        tagText.Append('[').Append(row.Chosen.Label).Append(']');
+                    }
+            List<string> tagLines = tagText.Length > 0 ? Wrap(tagText.ToString(), PostChars) : new List<string>();
+            int bodyMax = PostLines - (tagLines.Count > 0 ? tagLines.Count + 1 : 0);
+
             string d = _desc.Value.Trim();
             string body = "INTRODUCING " + shown + "! " + (d.Length > 0 ? d : "(YOUR PITCH WILL APPEAR HERE)");
             var lines = Wrap(body, PostChars);
-            if (lines.Count > PostLines)
+            if (lines.Count > bodyMax)
             {
-                lines = lines.GetRange(0, PostLines);
-                string last = lines[PostLines - 1];
+                lines = lines.GetRange(0, bodyMax);
+                string last = lines[bodyMax - 1];
                 if (last.Length > PostChars - 3) last = last.Substring(0, PostChars - 3);
-                lines[PostLines - 1] = last.TrimEnd() + "...";
+                lines[bodyMax - 1] = last.TrimEnd() + "...";
             }
             _postBody.Set(string.Join("\n", lines.ToArray()));
+            _postTags.Img.enabled = tagLines.Count > 0;
+            _postTags.Set(tagLines.Count > 0 ? string.Join("\n", tagLines.ToArray()) : " ");
+            _postTags.Move(8, PostBodyY + (lines.Count + 1) * LineStep - 4);
 
+            var sector = _rows != null ? SectorRow.Chosen : null;
+            string market = sector != null ? "THE " + sector.Label + " MARKET" : "A MARKET";
             string tk = n.Length > 0
-                ? "BREAKING: '" + n + "' ENTERS A MARKET RULED BY TITANCORE"
+                ? "BREAKING: '" + n + "' ENTERS " + market + " RULED BY TITANCORE"
                 : "BREAKING: MYSTERY STARTUP SPOTTED IN A TINY ROOM";
             tk += "  +++  GARAGELABS 'NOT WORRIED'  +++  HYPEAI CORP SERVERS DOWN AGAIN  +++  LEGACYTECH STILL USES FAX  +++";
             _ticker.Set(tk);
@@ -543,6 +760,7 @@ namespace FakeItTillYouCrash.ProjectSetup
         void RandomIdea()
         {
             if (_leaving) return;
+            if (_step == 2) { RandomTags(); return; }
             int i;
             do { i = Random.Range(0, Ideas.Length); } while (i == _lastIdea && Ideas.Length > 1);
             _lastIdea = i;
@@ -558,9 +776,28 @@ namespace FakeItTillYouCrash.ProjectSetup
         void Next()
         {
             if (_leaving) return;
-            string n = _name.Value.Trim(), d = _desc.Value.Trim();
-            if (n.Length < NameMin) { Fail(_name, "YOUR STARTUP NEEDS A NAME (MIN " + NameMin + " CHARS)"); return; }
-            if (d.Length < DescMin) { Fail(_desc, "THE PITCH IS TOO SHORT (MIN " + DescMin + " CHARS)"); return; }
+            if (_step == 1)
+            {
+                string n = _name.Value.Trim(), d = _desc.Value.Trim();
+                if (n.Length < NameMin) { Fail(_name, "YOUR STARTUP NEEDS A NAME (MIN " + NameMin + " CHARS)"); return; }
+                if (d.Length < DescMin) { Fail(_desc, "THE PITCH IS TOO SHORT (MIN " + DescMin + " CHARS)"); return; }
+                GoStep(2);
+                return;
+            }
+            Launch();
+        }
+
+        void Launch()
+        {
+            foreach (var row in _rows)
+            {
+                if (row.Sel >= 0) continue;
+                row.ErrT = 0.9f;
+                PixelUI.SelectSilently(row.Cards[0]);
+                ShowToast("PICK A " + row.Title + " FIRST", Pal.Red);
+                _audio.Error();
+                return;
+            }
 
             if (!Application.CanStreamedLevelBeLoaded(nextSceneName))
             {
@@ -569,18 +806,20 @@ namespace FakeItTillYouCrash.ProjectSetup
                 return;
             }
 
-            GameSession.StartNewProject(n, d);
+            string name = _name.Value.Trim();
+            GameSession.StartNewProject(name, _desc.Value.Trim(), SectorRow.Id, HardwareRow.Id, SoftwareRow.Id);
             GameSession.ClearDraft();
             _leaving = true;
             Unfocus();
             _audio.Boot();
-            ShowToast("PROJECT CREATED: " + n, Pal.Green);
+            ShowToast("PROJECT CREATED: " + name, Pal.Green);
             SceneFader.Go(nextSceneName);
         }
 
         void Back()
         {
             if (_leaving) return;
+            if (_step == 2) { GoStep(1); return; }
             Unfocus();
             if (!SceneFader.Go(backSceneName))
             {
@@ -616,8 +855,12 @@ namespace FakeItTillYouCrash.ProjectSetup
             float now = Time.unscaledTime, dt = Time.unscaledDeltaTime, t = now - _t0;
             UpdateIntro(t);
             HandleKeyboard(now);
-            UpdateFieldVisual(_name, now, dt);
-            UpdateFieldVisual(_desc, now, dt);
+            if (_step == 1)
+            {
+                UpdateFieldVisual(_name, now, dt);
+                UpdateFieldVisual(_desc, now, dt);
+            }
+            UpdateRowErrors(dt);
             UpdateSelection();
             UpdateAmbient(t, dt);
         }
@@ -673,9 +916,19 @@ namespace FakeItTillYouCrash.ProjectSetup
             var cur = es.currentSelectedGameObject;
             if (cur != null) { _lastSelected = cur; return; }
             if (!_introDone || _leaving || _focus != null) return;
-            var go = _lastSelected != null && _lastSelected.activeInHierarchy ? _lastSelected : _btnNext.gameObject;
+            GameObject go;
+            if (_lastSelected != null && _lastSelected.activeInHierarchy) go = _lastSelected;
+            else if (_step == 2) go = SectorRow.Cards[Mathf.Max(0, SectorRow.Sel)].gameObject;
+            else go = _btnNext.gameObject;
             var sel = go.GetComponent<Selectable>();
             if (sel != null && sel.IsInteractable()) PixelUI.SelectSilently(sel);
+        }
+
+        void OnEscape()
+        {
+            _audio.Back();
+            if (_focus != null) Unfocus();
+            else Back();
         }
 
 #if ENABLE_INPUT_SYSTEM
@@ -706,14 +959,8 @@ namespace FakeItTillYouCrash.ProjectSetup
 
             bool ctrl = kb.ctrlKey.isPressed, alt = kb.altKey.isPressed, shift = kb.shiftKey.isPressed;
 
-            if (kb.escapeKey.wasPressedThisFrame)
-            {
-                _audio.Back();
-                if (_focus != null) Unfocus(); else Back();
-                _pending.Length = 0;
-                return;
-            }
-            if (kb.tabKey.wasPressedThisFrame) { _pending.Length = 0; CycleFocus(shift ? -1 : 1); return; }
+            if (kb.escapeKey.wasPressedThisFrame) { _pending.Length = 0; OnEscape(); return; }
+            if (_step == 1 && kb.tabKey.wasPressedThisFrame) { _pending.Length = 0; CycleFocus(shift ? -1 : 1); return; }
             if (_focus == null) { _pending.Length = 0; return; }
 
             if (_pending.Length > 0)
@@ -730,8 +977,8 @@ namespace FakeItTillYouCrash.ProjectSetup
             if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) SubmitField();
 #else
             if (!_introDone || _leaving) return;
-            if (Input.GetKeyDown(KeyCode.Escape)) { _audio.Back(); if (_focus != null) Unfocus(); else Back(); return; }
-            if (Input.GetKeyDown(KeyCode.Tab)) { CycleFocus(Input.GetKey(KeyCode.LeftShift) ? -1 : 1); return; }
+            if (Input.GetKeyDown(KeyCode.Escape)) { OnEscape(); return; }
+            if (_step == 1 && Input.GetKeyDown(KeyCode.Tab)) { CycleFocus(Input.GetKey(KeyCode.LeftShift) ? -1 : 1); return; }
             if (_focus == null) return;
             foreach (char c in Input.inputString)
             {
@@ -819,6 +1066,28 @@ namespace FakeItTillYouCrash.ProjectSetup
                 p.Rect(x + 1, 19, w - 2, 1, Pal.Navy0);
             }
             PixelFont.Draw(p, x + 6, 5, label, active ? Pal.White : Pal.TextLight, 1);
+        }
+
+        /// <summary>Seçili etiket kartı: camgöbeği çerçeve + köşe işareti.</summary>
+        static Sprite SelectedCardSprite(int w, int h, bool hover)
+        {
+            var p = new Painter(w, h, Pal.Clear);
+            p.Rect(0, 0, w, h, Pal.Cyan);
+            p.Rect(1, 1, w - 2, h - 2, hover ? Pal.Navy2Hi : Pal.Navy2);
+            p.Rect(1, 1, w - 2, 1, Pal.EdgeHi);
+            p.Rect(1, 1, 1, h - 2, Pal.EdgeHi);
+            p.Rect(1, h - 2, w - 2, 1, Pal.Navy0);
+            p.Rect(w - 2, 1, 1, h - 2, Pal.Navy0);
+            if (hover)
+                for (int y = 3; y < h - 3; y += 2) p.Rect(3, y, w - 6, 1, Pal.Navy2);
+            // sol üst köşede üçgen işaret
+            p.Rect(2, 2, 4, 1, Pal.Cyan);
+            p.Rect(2, 3, 3, 1, Pal.Cyan);
+            p.Rect(2, 4, 2, 1, Pal.Cyan);
+            p.Set(2, 5, Pal.Cyan);
+            p.Set(0, 0, Pal.Clear); p.Set(w - 1, 0, Pal.Clear);
+            p.Set(0, h - 1, Pal.Clear); p.Set(w - 1, h - 1, Pal.Clear);
+            return p.ToSprite();
         }
 
         /// <summary>İsimden türetilen 5x5 simetrik piksel avatar.</summary>

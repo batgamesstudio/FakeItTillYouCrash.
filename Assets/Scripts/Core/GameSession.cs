@@ -28,13 +28,15 @@ namespace FakeItTillYouCrash.Core
         /// <summary>Kurulum ekranında yazılan ama henüz onaylanmamış metinler (sadece bellekte).</summary>
         public static string DraftName = "";
         public static string DraftDescription = "";
+        public static string DraftSector = "";
+        public static string DraftHardware = "";
+        public static string DraftSoftware = "";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
             _project = null;
-            DraftName = "";
-            DraftDescription = "";
+            ClearDraft();
         }
 
         public static ProjectProfile Project
@@ -48,12 +50,19 @@ namespace FakeItTillYouCrash.Core
 
         public static bool HasProject { get { return !string.IsNullOrEmpty(Project.Name); } }
 
-        public static ProjectProfile StartNewProject(string name, string description)
+        /// <summary>Projenin etiketlerine göre bulmaca isim sözlüğü.</summary>
+        public static PuzzleLexicon Lexicon { get { return ProjectTags.Lexicon(Project); } }
+
+        public static ProjectProfile StartNewProject(string name, string description,
+                                                     string sector, string hardware, string software)
         {
             _project = new ProjectProfile
             {
                 Name = name,
                 Description = description,
+                Sector = sector ?? "",
+                HardwareModule = hardware ?? "",
+                SoftwareCore = software ?? "",
                 CreatedAtUtc = DateTime.UtcNow.ToString("o")
             };
             Save();
@@ -64,6 +73,9 @@ namespace FakeItTillYouCrash.Core
         {
             DraftName = "";
             DraftDescription = "";
+            DraftSector = "";
+            DraftHardware = "";
+            DraftSoftware = "";
         }
 
         public static void Save()
