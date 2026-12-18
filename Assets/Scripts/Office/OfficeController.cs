@@ -93,7 +93,7 @@ namespace FakeItTillYouCrash.Office
             _os = gameObject.AddComponent<FakeItTillYouCrash.OS.OsController>();
             _os.Build(_frame, _audio, new RectInt(
                 OfficeArt.MainComputerPos.x + OfficeArt.MainScrX, OfficeArt.MainComputerPos.y + OfficeArt.MainScrY,
-                OfficeArt.MainScrW, OfficeArt.MainScrH));
+                OfficeArt.MainScrW, OfficeArt.MainScrH), ShowToast);
             _bench = gameObject.AddComponent<FakeItTillYouCrash.RnD.WorkbenchView>();
             _bench.Build(_frame, _audio, new RectInt(474, 232, 40, 14), ShowToast);
             BuildHud();

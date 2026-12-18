@@ -15,6 +15,15 @@ namespace FakeItTillYouCrash.OS
         public abstract Color32 IconColor { get; }
         public virtual Vector2Int Size { get { return new Vector2Int(300, 200); } }
 
+        /// <summary>Ofisin bildirim satırı (OsController kurar).</summary>
+        public static System.Action<string, Color32> Toast;
+
+        /// <summary>Başka bir uygulamayı açar: (uygulama kimliği, argüman). OsController kurar.</summary>
+        public static System.Action<string, string> RequestOpen;
+
+        /// <summary>Uygulama dışarıdan bir argümanla açıldığında (ör. CODEPEDIA maddesi).</summary>
+        public virtual void OnArgument(string arg) { }
+
         public abstract void Build(RectTransform c, int w, int h, ChipAudio audio);
         public virtual void Tick(float t, float dt) { }
         public virtual void OnClosed() { }
@@ -249,71 +258,6 @@ namespace FakeItTillYouCrash.OS
         {
             var s = GameSession.Company;
             _score.Set(s.FeatureCount + " X " + Mathf.RoundToInt(s.Stability) + "% = " + Mathf.RoundToInt(s.ProductScore));
-        }
-    }
-
-    // =========================================================================
-    //  CODE.EXE — proje kaynak kodu (Ar-Ge bulmacaları aşama 6'da)
-    // =========================================================================
-    public sealed class CodeApp : OsApp
-    {
-        public override string Id { get { return "code"; } }
-        public override string Title { get { return "CODE_EDITOR.EXE"; } }
-        public override string Label { get { return "CODE"; } }
-        public override string IconRows { get { return PixelArt.IconTerm; } }
-        public override Color32 IconColor { get { return Pal.Cyan; } }
-        public override Vector2Int Size { get { return new Vector2Int(310, 176); } }
-
-        Image _cursor;
-        PText _module, _circuit, _code;
-        float _next;
-
-        void RefreshQueue()
-        {
-            var s = GameSession.Company;
-            _module.Set("MODULE: " + RdSystem.CurrentModuleName());
-            PixelUI.Recolor(_circuit, s.CircuitDone ? Pal.Green : Pal.Amber);
-            _circuit.Set("CIRCUIT " + (s.CircuitDone ? "[DONE]" : "[PENDING]"));
-            PixelUI.Recolor(_code, s.CodeDone ? Pal.Green : Pal.Amber);
-            _code.Set("CODE " + (s.CodeDone ? "[DONE]" : "[PENDING]"));
-        }
-
-        public override void Build(RectTransform c, int w, int h, ChipAudio audio)
-        {
-            var p = GameSession.Project;
-            var lx = GameSession.Lexicon;
-            string name = string.IsNullOrEmpty(p.Name) ? "UNNAMED STARTUP" : p.Name;
-            L(c, "PROJECT: " + name, 6, 2, Pal.Grey);
-            L(c, "SRC/" + lx.Function + ".CS", 6, 14, Pal.Amber);
-
-            PixelUI.Pic("Box", c, PixelUI.FieldSprite(w - 8, 62, Pal.Edge), 4, 28);
-            string[] code =
-            {
-                "VOID " + lx.Function + "(" + lx.Collection + ") {",
-                "  IF (" + lx.Reading + " > " + lx.Limit + ")",
-                "    " + lx.Action + "();",
-                "}"
-            };
-            for (int i = 0; i < code.Length; i++)
-            {
-                L(c, (i + 1).ToString(TextUtil.En), 10, 32 + i * 12, Pal.Dim);
-                L(c, code[i], 24, 32 + i * 12, Pal.Cyan);
-            }
-
-            L(c, "R&D QUEUE", 6, 96, Pal.Grey);
-            _module = L(c, " ", 6, 108, Pal.Cyan);
-            _circuit = L(c, " ", 6, 120, Pal.Amber);
-            _code = L(c, " ", 150, 120, Pal.Amber);
-            var wait = L(c, "CODE PUZZLES BOOTING", 6, 136, Pal.TextLight);
-            _cursor = PixelUI.Block("Cursor", c, 6 + wait.Width + 3, 138, 5, 7, Pal.Cyan);
-            _next = 0f;
-            RefreshQueue();
-        }
-
-        public override void Tick(float t, float dt)
-        {
-            if (_cursor != null) _cursor.enabled = ((int)(t * 2.5f)) % 2 == 0;
-            if (t >= _next) { _next = t + 0.5f; RefreshQueue(); }
         }
     }
 

@@ -45,11 +45,14 @@ namespace FakeItTillYouCrash.OS
         // =====================================================================
         //  KURULUM
         // =====================================================================
-        public void Build(RectTransform frame, ChipAudio audio, RectInt zoomFrom)
+        public void Build(RectTransform frame, ChipAudio audio, RectInt zoomFrom, System.Action<string, Color32> toast = null)
         {
             _audio = audio;
+            OsApp.Toast = toast;
+            OsApp.RequestOpen = OpenAppById;
             _zoomFrom = zoomFrom;
-            _apps.Add(new CodeApp());
+            _apps.Add(new CodeEditorApp());
+            _apps.Add(new CodepediaApp());
             _apps.Add(new DocsApp());
             _apps.Add(new FeedrApp());
             _apps.Add(new BankApp());
@@ -68,7 +71,7 @@ namespace FakeItTillYouCrash.OS
             for (int i = 0; i < _apps.Count; i++)
             {
                 var app = _apps[i];
-                var tile = PixelUI.Rt("Icon_" + app.Id, _root, new Vector2(8, 8 + i * 48), new Vector2(48, 42));
+                var tile = PixelUI.Rt("Icon_" + app.Id, _root, new Vector2(8, 6 + i * 46), new Vector2(48, 42));
                 var bg = PixelUI.Block("Hover", tile, 0, 0, 48, 42, new Color32(43, 58, 128, 0), true);
                 var icon = PixelUI.Pic("Glyph", tile, PixelArt.Icon(app.IconRows), 15, 3);
                 icon.rectTransform.sizeDelta = new Vector2(18, 18);
@@ -322,5 +325,15 @@ namespace FakeItTillYouCrash.OS
             PixelFont.Draw(p, 23, 5, "FITYC", Pal.White, 1);
             return p.ToSprite();
         }
-    }
+    
+
+/// <summary>Kimliğiyle bir uygulamayı açar ve isteğe bağlı argümanı iletir.</summary>
+        public void OpenAppById(string id, string arg)
+        {
+            var app = _apps.Find(a => a.Id == id);
+            if (app == null) return;
+            if (!string.IsNullOrEmpty(arg)) app.OnArgument(arg);
+            OpenApp(app);
+        }
+}
 }
