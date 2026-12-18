@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c6f6fc550595b64794d801924141765, type: 3}
+  m_Name: EconomyConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FakeItTillYouCrash.Core.EconomyConfigSO
+  startingCash: 25000
+  creditLimit: 10000
+  startingUsers: 50
+  startingStability: 70
+  startingReputation: 50
+  startingFeatures: 1
+  secondsPerWeek: 20
+  fastSpeed: 3
+  weeklyRevenuePerUser: 1.5
+  baseWeeklyCosts: 1500
+  serverCostPer1000Users: 60
+  baseOrganicUsers: 12
+  organicGrowthPct: 0.01
+  churnPct: 0.02
+  stabilityBaseline: 80
+  debtStabilityPenalty: 0.5
+  stabilityRecovery: 0.15

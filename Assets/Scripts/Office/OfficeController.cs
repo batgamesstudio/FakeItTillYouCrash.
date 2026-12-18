@@ -43,6 +43,8 @@ namespace FakeItTillYouCrash.Office
         RectTransform _frame;
         ChipAudio _audio;
         OfficeVisualController _office;
+        GameClock _clock;
+        readonly OfficeHud _hud = new OfficeHud();
         readonly List<Hotspot> _hotspots = new List<Hotspot>();
         Hotspot _hsComputer, _hsBench;
 
@@ -79,6 +81,7 @@ namespace FakeItTillYouCrash.Office
             _audio.SetVolume(PlayerPrefs.GetInt(KVol, 7) / 10f);
 
             _office = gameObject.AddComponent<OfficeVisualController>();
+            _clock = gameObject.AddComponent<GameClock>();
 
             PixelUI.MakeCanvas(transform, "OfficeCanvas", out _frame);
             BuildRoom();
@@ -89,17 +92,25 @@ namespace FakeItTillYouCrash.Office
             BuildPauseMenu();
             BuildOverlays();
 
-            _office.ApplyItems(OfficeVisualController.StartingItems);
+            LoadOfficeItems();
             _office.ItemChanged += OnItemChanged;
+            _clock.WeekAdvanced += OnWeekAdvanced;
+            _clock.SpeedChanged += OnSpeedChanged;
 
             _audio.Boot();
             if (playMusic) _audio.StartMusic();
         }
 
-        void OnDestroy()
+void OnDestroy()
         {
             Time.timeScale = 1f;
             if (_office != null) _office.ItemChanged -= OnItemChanged;
+            if (_clock != null)
+            {
+                _clock.WeekAdvanced -= OnWeekAdvanced;
+                _clock.SpeedChanged -= OnSpeedChanged;
+            }
+            GameSession.SaveCompany();
         }
 
         // ---------------- oda ----------------
@@ -218,43 +229,27 @@ namespace FakeItTillYouCrash.Office
         }
 
         // ---------------- HUD ----------------
-        void BuildHud()
+void BuildHud()
         {
-            PixelUI.Pic("Hud", _frame, HudSprite(), 0, 0, true);
             var proj = GameSession.Project;
             string name = string.IsNullOrEmpty(proj.Name) ? "UNNAMED STARTUP" : proj.Name;
-            var nameLbl = PixelUI.Lbl(_frame, "HudName", name, 8, 4, 1, Pal.Cyan);
+            _hud.Build(_frame, _audio, _clock, name);
+            _hud.Refresh(GameSession.Company, 0f, 0f);
 
-            var tags = new List<string>();
-            var s = ProjectTags.Find(ProjectTags.Sectors, proj.Sector);
-            var hw = ProjectTags.Find(ProjectTags.Hardware, proj.HardwareModule);
-            var sw = ProjectTags.Find(ProjectTags.Software, proj.SoftwareCore);
-            if (s != null) tags.Add(s.Label);
-            if (hw != null) tags.Add(hw.Label);
-            if (sw != null) tags.Add(sw.Label);
-            string tagText = tags.Count > 0 ? string.Join(" / ", tags.ToArray()) : "NO CORE TAGS";
-            PixelUI.Lbl(_frame, "HudTags", tagText, 8 + nameLbl.Width + 12, 4, 1, Pal.Grey);
-
-            var hint = PixelUI.Lbl(_frame, "HudHint", "C: PC  W: BENCH  ESC: MENU", 0, 4, 1, Pal.Grey);
-            hint.Move(PixelUI.RW - 8 - hint.Width, 4);
+            PixelUI.Lbl(_frame, "KeyHints", "C: COMPUTER  W: WORKBENCH  SPACE: PAUSE  1-3: SPEED  ESC: MENU",
+                        PixelUI.RW / 2f, 346, 1, Pal.Grey, Pal.Ink, null, true);
         }
 
-        static Sprite HudSprite()
-        {
-            var p = new Painter(PixelUI.RW, 20, Pal.Navy0);
-            p.Rect(0, 18, PixelUI.RW, 1, Pal.Edge);
-            p.Rect(0, 19, PixelUI.RW, 1, Pal.Ink);
-            return p.ToSprite();
-        }
+
 
         void BuildToast()
         {
-            _toast = PixelUI.Lbl(_frame, "Toast", " ", PixelUI.RW / 2f, 336, 1, Pal.Amber, Pal.Ink, null, true);
+            _toast = PixelUI.Lbl(_frame, "Toast", " ", PixelUI.RW / 2f, 326, 1, Pal.Amber, Pal.Ink, null, true);
             _toast.Img.enabled = false;
         }
 
         // ---------------- duraklatma menüsü ----------------
-        void BuildPauseMenu()
+void BuildPauseMenu()
         {
             var root = PixelUI.Rt("PauseMenu", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
             var dim = root.gameObject.AddComponent<Image>();
@@ -262,7 +257,7 @@ namespace FakeItTillYouCrash.Office
             dim.color = new Color32(3, 5, 14, 185);
             dim.raycastTarget = true;
 
-            const int w = 200, h = 122;
+            const int w = 280, h = 134;
             int x = (PixelUI.RW - w) / 2, y = (PixelUI.RH - h) / 2 - 8;
             PixelUI.Block("Shadow", root, x + 4, y + 4, w, h, new Color32(0, 0, 0, 150));
             var win = PixelUI.Rt("Window", root, new Vector2(x, y), new Vector2(w, h));
@@ -270,14 +265,28 @@ namespace FakeItTillYouCrash.Office
             img.sprite = PixelArt.Window(w, h, "PAUSED.EXE");
             img.raycastTarget = true;
 
-            string name = string.IsNullOrEmpty(GameSession.Project.Name) ? "UNNAMED STARTUP" : GameSession.Project.Name;
+            var proj = GameSession.Project;
+            string name = string.IsNullOrEmpty(proj.Name) ? "UNNAMED STARTUP" : proj.Name;
             PixelUI.Lbl(win, "Project", name, w / 2f, 21, 1, Pal.Amber, null, null, true);
-            _btnResume = PixelUI.Button(win, "BtnResume", 14, 38, 172, 20, "RESUME", Resume, _audio, Navigation.Mode.Vertical);
-            PixelUI.Button(win, "BtnMenu", 14, 64, 172, 20, "MAIN MENU", ToMainMenu, _audio, Navigation.Mode.Vertical);
-            PixelUI.Button(win, "BtnQuit", 14, 90, 172, 20, "QUIT TO DESKTOP", Quit, _audio, Navigation.Mode.Vertical);
+            PixelUI.Lbl(win, "Tags", TagSummary(proj), w / 2f, 33, 1, Pal.Grey, null, null, true);
+            _btnResume = PixelUI.Button(win, "BtnResume", 14, 50, w - 28, 20, "RESUME", Resume, _audio, Navigation.Mode.Vertical);
+            PixelUI.Button(win, "BtnMenu", 14, 76, w - 28, 20, "SAVE & MAIN MENU", ToMainMenu, _audio, Navigation.Mode.Vertical);
+            PixelUI.Button(win, "BtnQuit", 14, 102, w - 28, 20, "SAVE & QUIT TO DESKTOP", Quit, _audio, Navigation.Mode.Vertical);
 
             _pauseRoot = root.gameObject;
             _pauseRoot.SetActive(false);
+        }
+
+        static string TagSummary(ProjectProfile p)
+        {
+            var tags = new List<string>();
+            var s = ProjectTags.Find(ProjectTags.Sectors, p.Sector);
+            var hw = ProjectTags.Find(ProjectTags.Hardware, p.HardwareModule);
+            var sw = ProjectTags.Find(ProjectTags.Software, p.SoftwareCore);
+            if (s != null) tags.Add(s.Label);
+            if (hw != null) tags.Add(hw.Label);
+            if (sw != null) tags.Add(sw.Label);
+            return tags.Count > 0 ? string.Join(" / ", tags.ToArray()) : "NO CORE TAGS";
         }
 
         void BuildOverlays()
@@ -324,8 +333,9 @@ namespace FakeItTillYouCrash.Office
             _leaving = true;
         }
 
-        void Quit()
+void Quit()
         {
+            GameSession.SaveCompany();
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -333,8 +343,9 @@ namespace FakeItTillYouCrash.Office
 #endif
         }
 
-        void OnItemChanged(OfficeItem item, bool present)
+void OnItemChanged(OfficeItem item, bool present)
         {
+            SaveOfficeItems();
             string n = OfficeVisualController.DisplayName(item);
             if (present)
             {
@@ -346,6 +357,43 @@ namespace FakeItTillYouCrash.Office
                 ShowToast("REPOSSESSED: " + n, Pal.Red);
                 _audio.Error();
             }
+        }
+
+        /// <summary>Kayıtlı eşyaları yükler; kayıt yoksa başlangıç donanımını kullanır.</summary>
+        void LoadOfficeItems()
+        {
+            var s = GameSession.Company;
+            var items = new List<OfficeItem>();
+            foreach (var n in s.OfficeItems)
+            {
+                try { items.Add((OfficeItem)Enum.Parse(typeof(OfficeItem), n)); }
+                catch (ArgumentException) { }
+            }
+            if (items.Count == 0) items.AddRange(OfficeVisualController.StartingItems);
+            _office.ApplyItems(items);
+            SaveOfficeItems();
+        }
+
+        void SaveOfficeItems()
+        {
+            var s = GameSession.Company;
+            s.OfficeItems.Clear();
+            foreach (var it in _office.Present) s.OfficeItems.Add(it.ToString());
+            GameSession.SaveCompany();
+        }
+
+        void OnWeekAdvanced(WeekReport r)
+        {
+            string msg = "WEEK " + r.Week + " DONE: " + (r.Net >= 0 ? "+" : "") + OfficeHud.Money(r.Net)
+                       + "   USERS " + (r.UserDelta >= 0 ? "+" : "") + r.UserDelta;
+            ShowToast(msg, r.Net >= 0 ? Pal.Green : Pal.Amber);
+            _audio.Tick();
+        }
+
+        void OnSpeedChanged(int speed)
+        {
+            if (speed == GameClock.SpeedPaused) _audio.Back();
+            else _audio.Tick();
         }
 
         void ShowToast(string msg, Color32 col)
@@ -364,6 +412,7 @@ namespace FakeItTillYouCrash.Office
         {
             float t = Time.unscaledTime - _t0, dt = Time.unscaledDeltaTime;
             HandleInput();
+            _hud.Refresh(GameSession.Company, t, dt);
             UpdateScreens(t);
             UpdateBlinkers(t);
             UpdateHotspots(t);
@@ -450,7 +499,8 @@ namespace FakeItTillYouCrash.Office
 
         void HandleInput()
         {
-            bool esc = false, keyC = false, keyW = false;
+            bool esc = false, keyC = false, keyW = false, keySpace = false;
+            int speedKey = -1;
 #if ENABLE_INPUT_SYSTEM
             var kb = Keyboard.current;
             if (kb != null)
@@ -458,17 +508,26 @@ namespace FakeItTillYouCrash.Office
                 esc = kb.escapeKey.wasPressedThisFrame;
                 keyC = kb.cKey.wasPressedThisFrame;
                 keyW = kb.wKey.wasPressedThisFrame;
+                keySpace = kb.spaceKey.wasPressedThisFrame;
+                if (kb.digit1Key.wasPressedThisFrame) speedKey = GameClock.SpeedPaused;
+                if (kb.digit2Key.wasPressedThisFrame) speedKey = GameClock.SpeedNormal;
+                if (kb.digit3Key.wasPressedThisFrame) speedKey = GameClock.SpeedFast;
 #if UNITY_EDITOR
                 // test kısayolları (sadece editörde): F5 büyü, F6 haciz
                 OfficeItem it;
                 if (kb.f5Key.wasPressedThisFrame) _office.GrowNext(out it);
                 if (kb.f6Key.wasPressedThisFrame) _office.RepossessNext(out it);
+                if (kb.f7Key.wasPressedThisFrame && !_paused) _clock.AdvanceNow();
 #endif
             }
 #else
             esc = Input.GetKeyDown(KeyCode.Escape);
             keyC = Input.GetKeyDown(KeyCode.C);
             keyW = Input.GetKeyDown(KeyCode.W);
+            keySpace = Input.GetKeyDown(KeyCode.Space);
+            if (Input.GetKeyDown(KeyCode.Alpha1)) speedKey = GameClock.SpeedPaused;
+            if (Input.GetKeyDown(KeyCode.Alpha2)) speedKey = GameClock.SpeedNormal;
+            if (Input.GetKeyDown(KeyCode.Alpha3)) speedKey = GameClock.SpeedFast;
 #endif
             if (_leaving) return;
             if (esc)
@@ -478,6 +537,8 @@ namespace FakeItTillYouCrash.Office
                 return;
             }
             if (_paused) return;
+            if (keySpace) _clock.TogglePause();
+            if (speedKey >= 0) _clock.SetSpeed(speedKey);
             if (keyC) Activate(_hsComputer);
             if (keyW) Activate(_hsBench);
         }

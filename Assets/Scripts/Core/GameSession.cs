@@ -22,6 +22,10 @@ namespace FakeItTillYouCrash.Core
     public static class GameSession
     {
         const string KProject = "fityc_project";
+        const string KCompany = "fityc_company";
+        const string KHasSave = "fityc_has_save";   // ana menüdeki CONTINUE bunu okur
+
+        static CompanyRuntimeState _company;
 
         static ProjectProfile _project;
 
@@ -36,6 +40,7 @@ namespace FakeItTillYouCrash.Core
         static void ResetStatics()
         {
             _project = null;
+            _company = null;
             ClearDraft();
         }
 
@@ -48,7 +53,18 @@ namespace FakeItTillYouCrash.Core
             }
         }
 
-        public static bool HasProject { get { return !string.IsNullOrEmpty(Project.Name); } }
+        /// <summary>Şirketin çalışma zamanı durumu. Kayıt yoksa ayarlardaki başlangıç değerleriyle oluşturulur.</summary>
+        public static CompanyRuntimeState Company
+        {
+            get
+            {
+                if (_company == null) _company = LoadCompany() ?? CompanySimulation.CreateStart(EconomyConfigSO.Active);
+                return _company;
+            }
+        }
+
+        
+public static bool HasProject { get { return !string.IsNullOrEmpty(Project.Name); } }
 
         /// <summary>Projenin etiketlerine göre bulmaca isim sözlüğü.</summary>
         public static PuzzleLexicon Lexicon { get { return ProjectTags.Lexicon(Project); } }
@@ -65,7 +81,11 @@ namespace FakeItTillYouCrash.Core
                 SoftwareCore = software ?? "",
                 CreatedAtUtc = DateTime.UtcNow.ToString("o")
             };
+            _company = CompanySimulation.CreateStart(EconomyConfigSO.Active);
             Save();
+            SaveCompany();
+            PlayerPrefs.SetInt(KHasSave, 1);
+            PlayerPrefs.Save();
             return _project;
         }
 
@@ -82,6 +102,20 @@ namespace FakeItTillYouCrash.Core
         {
             PlayerPrefs.SetString(KProject, JsonUtility.ToJson(Project));
             PlayerPrefs.Save();
+        }
+
+        public static void SaveCompany()
+        {
+            PlayerPrefs.SetString(KCompany, JsonUtility.ToJson(Company));
+            PlayerPrefs.Save();
+        }
+
+        static CompanyRuntimeState LoadCompany()
+        {
+            string json = PlayerPrefs.GetString(KCompany, "");
+            if (string.IsNullOrEmpty(json)) return null;
+            try { return JsonUtility.FromJson<CompanyRuntimeState>(json); }
+            catch (Exception) { return null; }
         }
 
         static ProjectProfile Load()

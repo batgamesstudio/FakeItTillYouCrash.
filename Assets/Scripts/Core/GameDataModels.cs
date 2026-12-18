@@ -1,0 +1,105 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace FakeItTillYouCrash.Core
+{
+    /// <summary>
+    /// GDD 8 - Şirketin çalışma zamanı durumu. JSON ile kaydedilir (GameSession).
+    /// TechnicalDebt oyuncuya ASLA doğrudan gösterilmez (GDD 4.3).
+    /// </summary>
+    [Serializable]
+    public sealed class CompanyRuntimeState
+    {
+        public int Week = 1;
+        public float WeekProgress;          // 0..1, haftanın ne kadarı geçti
+
+        public double Cash;
+        public double CreditLimit;           // nakit bunun eksisine kadar düşebilir (haciz: aşama 13)
+        public int Users;
+        public float Stability;              // 0..100, görünür "System Stability"
+        public float TechnicalDebt;          // 0..100, GİZLİ
+        public float Reputation;             // 0..100
+        public int FeatureCount;
+
+        // son hafta özeti
+        public double LastRevenue, LastExpenses;
+        public int LastUserDelta;
+
+        // ofiste duran eşyalar (OfficeItem adları)
+        public List<string> OfficeItems = new List<string>();
+
+        /// <summary>GDD 5: Ürün Puanı = Özellik Sayısı × Sistem Kararlılığı.</summary>
+        public float ProductScore { get { return FeatureCount * Stability; } }
+
+        /// <summary>Kredi dahil harcanabilir para.</summary>
+        public double Spendable { get { return Cash + CreditLimit; } }
+    }
+
+    /// <summary>Bir haftanın sonunda üretilen özet.</summary>
+    [Serializable]
+    public sealed class WeekReport
+    {
+        public int Week;
+        public double Revenue, Expenses;
+        public int UserDelta, NewUsers, LostUsers;
+        public float StabilityDelta;
+        public double Net { get { return Revenue - Expenses; } }
+    }
+
+    /// <summary>Haftalık ekonomi simülasyonu (saf mantık, sahneden bağımsız).</summary>
+    public static class CompanySimulation
+    {
+        public static CompanyRuntimeState CreateStart(EconomyConfigSO cfg)
+        {
+            return new CompanyRuntimeState
+            {
+                Week = 1,
+                Cash = cfg.startingCash,
+                CreditLimit = cfg.creditLimit,
+                Users = cfg.startingUsers,
+                Stability = cfg.startingStability,
+                TechnicalDebt = 0f,
+                Reputation = cfg.startingReputation,
+                FeatureCount = cfg.startingFeatures
+            };
+        }
+
+        public static float WeeklyExpenses(CompanyRuntimeState s, EconomyConfigSO cfg)
+        {
+            return cfg.baseWeeklyCosts + s.Users / 1000f * cfg.serverCostPer1000Users;
+        }
+
+        public static WeekReport AdvanceWeek(CompanyRuntimeState s, EconomyConfigSO cfg)
+        {
+            var r = new WeekReport { Week = s.Week };
+            float stab01 = Mathf.Clamp01(s.Stability / 100f);
+            float rep = Mathf.Clamp(s.Reputation / 50f, 0f, 2f);
+
+            // gelir/gider haftanın başındaki kullanıcıya göre
+            r.Revenue = s.Users * cfg.weeklyRevenuePerUser;
+            r.Expenses = WeeklyExpenses(s, cfg);
+            s.Cash += r.Revenue - r.Expenses;
+
+            // organik büyüme ve kayıp
+            r.NewUsers = Mathf.RoundToInt(cfg.baseOrganicUsers * rep * stab01 + s.Users * cfg.organicGrowthPct * stab01);
+            r.LostUsers = Mathf.RoundToInt(s.Users * cfg.churnPct * (1f - stab01) * 2f);
+            int before = s.Users;
+            s.Users = Mathf.Max(0, s.Users + r.NewUsers - r.LostUsers);
+            r.UserDelta = s.Users - before;
+
+            // kararlılık, gizli teknik borcun belirlediği hedefe doğru kayar
+            float target = Mathf.Clamp(cfg.stabilityBaseline - s.TechnicalDebt * cfg.debtStabilityPenalty, 5f, 100f);
+            float oldStab = s.Stability;
+            s.Stability = Mathf.Clamp(s.Stability + (target - s.Stability) * cfg.stabilityRecovery, 0f, 100f);
+            r.StabilityDelta = s.Stability - oldStab;
+
+            s.LastRevenue = r.Revenue;
+            s.LastExpenses = r.Expenses;
+            s.LastUserDelta = r.UserDelta;
+            s.Week++;
+            s.WeekProgress = 0f;
+            return r;
+        }
+    }
+}
