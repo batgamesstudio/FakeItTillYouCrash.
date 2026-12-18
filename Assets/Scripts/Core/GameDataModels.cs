@@ -26,6 +26,15 @@ namespace FakeItTillYouCrash.Core
         public double LastRevenue, LastExpenses;
         public int LastUserDelta;
 
+        // Ar-Ge (GDD 4.2): her modül = 1 devre + 1 kod bulmacası
+        public int ModulesShipped;
+        public int CircuitsSolved;
+        public int CodesSolved;
+        public bool CircuitDone, CodeDone;
+
+        // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
+        public List<float> CashHistory = new List<float>();
+
         // ofiste duran eşyalar (OfficeItem adları)
         public List<string> OfficeItems = new List<string>();
 
@@ -80,6 +89,9 @@ namespace FakeItTillYouCrash.Core
             r.Revenue = s.Users * cfg.weeklyRevenuePerUser;
             r.Expenses = WeeklyExpenses(s, cfg);
             s.Cash += r.Revenue - r.Expenses;
+            if (s.CashHistory == null) s.CashHistory = new List<float>();
+            s.CashHistory.Add((float)s.Cash);
+            if (s.CashHistory.Count > 26) s.CashHistory.RemoveAt(0);
 
             // organik büyüme ve kayıp
             r.NewUsers = Mathf.RoundToInt(cfg.baseOrganicUsers * rep * stab01 + s.Users * cfg.organicGrowthPct * stab01);

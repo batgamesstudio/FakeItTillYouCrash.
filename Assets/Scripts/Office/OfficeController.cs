@@ -45,6 +45,9 @@ namespace FakeItTillYouCrash.Office
         OfficeVisualController _office;
         GameClock _clock;
         readonly OfficeHud _hud = new OfficeHud();
+        FakeItTillYouCrash.OS.OsController _os;
+        FakeItTillYouCrash.RnD.WorkbenchView _bench;
+        PText _keyHints;
         readonly List<Hotspot> _hotspots = new List<Hotspot>();
         Hotspot _hsComputer, _hsBench;
 
@@ -87,6 +90,12 @@ namespace FakeItTillYouCrash.Office
             BuildRoom();
             BuildItems();
             BuildHotspots();
+            _os = gameObject.AddComponent<FakeItTillYouCrash.OS.OsController>();
+            _os.Build(_frame, _audio, new RectInt(
+                OfficeArt.MainComputerPos.x + OfficeArt.MainScrX, OfficeArt.MainComputerPos.y + OfficeArt.MainScrY,
+                OfficeArt.MainScrW, OfficeArt.MainScrH));
+            _bench = gameObject.AddComponent<FakeItTillYouCrash.RnD.WorkbenchView>();
+            _bench.Build(_frame, _audio, new RectInt(474, 232, 40, 14), ShowToast);
             BuildHud();
             BuildToast();
             BuildPauseMenu();
@@ -210,22 +219,30 @@ void OnDestroy()
             return h;
         }
 
-        void Activate(Hotspot h)
+void Activate(Hotspot h)
         {
-            if (_paused || _leaving || !h.Available()) return;
+            if (_paused || _leaving || OverlayBusy || !h.Available()) return;
             _audio.Click();
             h.Use();
         }
 
-        // Bu iki eylem sonraki aşamalarda oyun içi işletim sistemi ve devre bulmacasıyla değişecek.
-        void UseComputer()
+        /// <summary>İşletim sistemi ya da tezgâh ekranı görünür mü?</summary>
+        bool OverlayBusy
         {
-            ShowToast("FITYC OS IS STILL INSTALLING. TRY AGAIN LATER.", Pal.Amber);
+            get { return _os.IsOpen || _os.IsAnimating || _bench.IsOpen || _bench.IsAnimating; }
         }
 
-        void UseBench()
+        // Bu iki eylem sonraki aşamalarda oyun içi işletim sistemi ve devre bulmacasıyla değişecek.
+void UseComputer()
         {
-            ShowToast("THE BREADBOARD IS EMPTY. NO CIRCUITS TO BUILD YET.", Pal.Amber);
+            foreach (var h in _hotspots) h.Hover = false;
+            _os.Open();
+        }
+
+void UseBench()
+        {
+            foreach (var h in _hotspots) h.Hover = false;
+            _bench.Open();
         }
 
         // ---------------- HUD ----------------
@@ -236,7 +253,7 @@ void BuildHud()
             _hud.Build(_frame, _audio, _clock, name);
             _hud.Refresh(GameSession.Company, 0f, 0f);
 
-            PixelUI.Lbl(_frame, "KeyHints", "C: COMPUTER  W: WORKBENCH  SPACE: PAUSE  1-3: SPEED  ESC: MENU",
+            _keyHints = PixelUI.Lbl(_frame, "KeyHints", "C: COMPUTER  W: WORKBENCH  SPACE: PAUSE  1-3: SPEED  ESC: MENU",
                         PixelUI.RW / 2f, 346, 1, Pal.Grey, Pal.Ink, null, true);
         }
 
@@ -478,9 +495,10 @@ void OnItemChanged(OfficeItem item, bool present)
         void UpdateHotspots(float t)
         {
             bool blink = ((int)(t * 4f)) % 4 != 0;
+            _keyHints.Img.enabled = !_os.IsVisible && !_bench.IsVisible;
             foreach (var h in _hotspots)
             {
-                bool show = h.Hover && !_paused && !_leaving && h.Available();
+                bool show = h.Hover && !_paused && !_leaving && !_os.IsVisible && !_bench.IsVisible && h.Available();
                 h.Outline.enabled = show && blink;
                 h.Label.Img.enabled = show;
             }
@@ -530,6 +548,17 @@ void OnItemChanged(OfficeItem item, bool present)
             if (Input.GetKeyDown(KeyCode.Alpha3)) speedKey = GameClock.SpeedFast;
 #endif
             if (_leaving) return;
+            if (_os.IsOpen && !_paused)
+            {
+                // işletim sistemi açıkken ESC oturumu kapatır; C/W ofis kısayolları devre dışı
+                if (esc) { _os.Close(); return; }
+                keyC = keyW = false;
+            }
+            if (_bench.IsOpen && !_paused)
+            {
+                if (esc) { _bench.Close(); return; }
+                keyC = keyW = false;
+            }
             if (esc)
             {
                 if (_paused) { _audio.Back(); Resume(); }
