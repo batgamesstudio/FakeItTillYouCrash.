@@ -1,0 +1,485 @@
+using System;
+using System.Collections.Generic;
+using FakeItTillYouCrash.Core;
+using FakeItTillYouCrash.MainMenu;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+namespace FakeItTillYouCrash.Office
+{
+    /// <summary>
+    /// GDD 2 - Ana sahne: oyuncunun bütün oyunu yönettiği tek odalı pixel art ofis.
+    /// Sahnede tek GameObject + bu bileşen; oda, eşya katmanları, HUD ve duraklatma menüsü kodla üretilir.
+    /// Bilgisayar Masası (oyun içi işletim sistemi) ve Elektronik Tezgâh (breadboard) tıklanabilir bölgelerdir.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class OfficeController : MonoBehaviour
+    {
+        [Header("Scene flow")]
+        [Tooltip("Duraklatma menüsündeki MAIN MENU ile dönülecek sahne.")]
+        public string menuSceneName = "MainMenu";
+
+        [Header("Audio")]
+        public bool playMusic = true;
+
+        const string KVol = "fityc_volume", KCrt = "fityc_crt";
+
+        sealed class Hotspot
+        {
+            public string Name;
+            public RectInt Rect;
+            public Image Outline;
+            public PText Label;
+            public bool Hover;
+            public Func<bool> Available;
+            public Action Use;
+        }
+
+        // ---- referanslar
+        RectTransform _frame;
+        ChipAudio _audio;
+        OfficeVisualController _office;
+        readonly List<Hotspot> _hotspots = new List<Hotspot>();
+        Hotspot _hsComputer, _hsBench;
+
+        // ---- animasyon
+        Painter _pMain, _pSec;
+        Texture2D _tMain, _tSec;
+        float _nextScreen;
+        Image[] _rackLeds; float[] _ledNext; bool[] _ledOn;
+        Image _bbRed, _bbGreen, _solderLed;
+        Image[] _steam;
+        Image[] _stars; float[] _starNext;
+
+        // ---- arayüz
+        PText _toast; float _toastT;
+        GameObject _pauseRoot;
+        PixelButton _btnResume;
+        GameObject _lastPauseSel;
+        bool _paused, _leaving;
+        float _t0;
+
+        // =====================================================================
+        //  KURULUM
+        // =====================================================================
+        void Start()
+        {
+            _t0 = Time.unscaledTime;
+            Time.timeScale = 1f;
+            SceneFader.ConsumeArrival();
+            PixelUI.EnsureEventSystem();
+
+            var audioGo = new GameObject("ChipAudio");
+            audioGo.transform.SetParent(transform, false);
+            _audio = audioGo.AddComponent<ChipAudio>();
+            _audio.SetVolume(PlayerPrefs.GetInt(KVol, 7) / 10f);
+
+            _office = gameObject.AddComponent<OfficeVisualController>();
+
+            PixelUI.MakeCanvas(transform, "OfficeCanvas", out _frame);
+            BuildRoom();
+            BuildItems();
+            BuildHotspots();
+            BuildHud();
+            BuildToast();
+            BuildPauseMenu();
+            BuildOverlays();
+
+            _office.ApplyItems(OfficeVisualController.StartingItems);
+            _office.ItemChanged += OnItemChanged;
+
+            _audio.Boot();
+            if (playMusic) _audio.StartMusic();
+        }
+
+        void OnDestroy()
+        {
+            Time.timeScale = 1f;
+            if (_office != null) _office.ItemChanged -= OnItemChanged;
+        }
+
+        // ---------------- oda ----------------
+        void BuildRoom()
+        {
+            PixelUI.Pic("Room", _frame, OfficeArt.Room(), 0, 0);
+
+            // pencere yıldızları
+            int sn = OfficeArt.StarSpots.Count;
+            _stars = new Image[sn]; _starNext = new float[sn];
+            for (int i = 0; i < sn; i++)
+            {
+                var v = OfficeArt.StarSpots[i];
+                _stars[i] = PixelUI.Block("Star" + i, _frame, v.x, v.y, 1, 1, Pal.White);
+                _starNext[i] = UnityEngine.Random.Range(0.2f, 2.5f);
+            }
+
+            // breadboard LED'leri
+            _bbRed = PixelUI.Block("BbRed", _frame, OfficeArt.BbLedRedX, OfficeArt.BbLedY, 2, 4, Pal.Red);
+            _bbGreen = PixelUI.Block("BbGreen", _frame, OfficeArt.BbLedGreenX, OfficeArt.BbLedY, 2, 4, Pal.Green);
+        }
+
+        // ---------------- eşya katmanları ----------------
+        GameObject Layer(OfficeItem item, Sprite s, Vector2Int pos)
+        {
+            var img = PixelUI.Pic("Item_" + item, _frame, s, pos.x, pos.y);
+            _office.Register(item, img.gameObject);
+            return img.gameObject;
+        }
+
+        void BuildItems()
+        {
+            // sıra = çizim sırası
+            Layer(OfficeItem.Plant, OfficeArt.Plant(), OfficeArt.PlantPos);
+
+            var coffee = Layer(OfficeItem.CoffeeMachine, OfficeArt.CoffeeMachine(), OfficeArt.CoffeePos);
+            _steam = new Image[3];
+            for (int i = 0; i < 3; i++)
+                _steam[i] = PixelUI.Block("Steam" + i, coffee.transform, OfficeArt.SteamX, OfficeArt.SteamY, 1, 2, new Color32(220, 230, 255, 0));
+
+            var rack = Layer(OfficeItem.ServerRack, OfficeArt.ServerRack(), OfficeArt.RackPos);
+            int n = OfficeArt.RackLeds.Count;
+            _rackLeds = new Image[n]; _ledNext = new float[n]; _ledOn = new bool[n];
+            for (int i = 0; i < n; i++)
+            {
+                var v = OfficeArt.RackLeds[i];
+                _rackLeds[i] = PixelUI.Block("Led" + i, rack.transform, v.x, v.y, 3, 3, Pal.RackDim);
+                _ledNext[i] = UnityEngine.Random.Range(0.1f, 1.5f);
+            }
+
+            var main = Layer(OfficeItem.MainComputer, OfficeArt.MainComputer(), OfficeArt.MainComputerPos);
+            _pMain = new Painter(OfficeArt.MainScrW, OfficeArt.MainScrH);
+            _tMain = _pMain.ToTexture();
+            PixelUI.Pic("Screen", main.transform, ScreenSprite(_tMain), OfficeArt.MainScrX, OfficeArt.MainScrY);
+
+            var sec = Layer(OfficeItem.SecondMonitor, OfficeArt.SecondMonitor(), OfficeArt.SecondMonitorPos);
+            _pSec = new Painter(OfficeArt.SecScrW, OfficeArt.SecScrH);
+            _tSec = _pSec.ToTexture();
+            PixelUI.Pic("Screen", sec.transform, ScreenSprite(_tSec), OfficeArt.SecScrX, OfficeArt.SecScrY);
+
+            var solder = Layer(OfficeItem.SolderingStation, OfficeArt.SolderingStation(), OfficeArt.SolderPos);
+            _solderLed = PixelUI.Block("HeatLed", solder.transform, 17, 13, 2, 1, Pal.Red);
+        }
+
+        static Sprite ScreenSprite(Texture2D t)
+        {
+            return Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect);
+        }
+
+        // ---------------- tıklanabilir bölgeler ----------------
+        void BuildHotspots()
+        {
+            _hsComputer = MakeHotspot("Computer", OfficeArt.ComputerHotspot, "COMPUTER",
+                () => _office.Has(OfficeItem.MainComputer), UseComputer);
+            _hsBench = MakeHotspot("Workbench", OfficeArt.BenchHotspot, "WORKBENCH",
+                () => true, UseBench);
+        }
+
+        Hotspot MakeHotspot(string name, RectInt r, string label, Func<bool> available, Action use)
+        {
+            var h = new Hotspot { Name = name, Rect = r, Available = available, Use = use };
+            var area = PixelUI.Block("Hotspot_" + name, _frame, r.x, r.y, r.width, r.height, new Color32(0, 0, 0, 0), true);
+            var relay = area.gameObject.AddComponent<HotspotRelay>();
+            relay.Enter = () =>
+            {
+                h.Hover = true;
+                if (!_paused && h.Available()) _audio.Hover();
+            };
+            relay.Exit = () => { h.Hover = false; };
+            relay.Click = () => Activate(h);
+
+            h.Outline = PixelUI.Pic(name + "Outline", _frame, PixelArt.OutlineSprite(r.width + 2, r.height + 2, Pal.Cyan), r.x - 1, r.y - 1);
+            h.Label = PixelUI.Lbl(_frame, name + "Label", "> " + label + " <", r.x + r.width / 2f, r.y - 13, 1, Pal.Cyan, Pal.Ink, null, true);
+            h.Outline.enabled = false;
+            h.Label.Img.enabled = false;
+            _hotspots.Add(h);
+            return h;
+        }
+
+        void Activate(Hotspot h)
+        {
+            if (_paused || _leaving || !h.Available()) return;
+            _audio.Click();
+            h.Use();
+        }
+
+        // Bu iki eylem sonraki aşamalarda oyun içi işletim sistemi ve devre bulmacasıyla değişecek.
+        void UseComputer()
+        {
+            ShowToast("FITYC OS IS STILL INSTALLING. TRY AGAIN LATER.", Pal.Amber);
+        }
+
+        void UseBench()
+        {
+            ShowToast("THE BREADBOARD IS EMPTY. NO CIRCUITS TO BUILD YET.", Pal.Amber);
+        }
+
+        // ---------------- HUD ----------------
+        void BuildHud()
+        {
+            PixelUI.Pic("Hud", _frame, HudSprite(), 0, 0, true);
+            var proj = GameSession.Project;
+            string name = string.IsNullOrEmpty(proj.Name) ? "UNNAMED STARTUP" : proj.Name;
+            var nameLbl = PixelUI.Lbl(_frame, "HudName", name, 8, 4, 1, Pal.Cyan);
+
+            var tags = new List<string>();
+            var s = ProjectTags.Find(ProjectTags.Sectors, proj.Sector);
+            var hw = ProjectTags.Find(ProjectTags.Hardware, proj.HardwareModule);
+            var sw = ProjectTags.Find(ProjectTags.Software, proj.SoftwareCore);
+            if (s != null) tags.Add(s.Label);
+            if (hw != null) tags.Add(hw.Label);
+            if (sw != null) tags.Add(sw.Label);
+            string tagText = tags.Count > 0 ? string.Join(" / ", tags.ToArray()) : "NO CORE TAGS";
+            PixelUI.Lbl(_frame, "HudTags", tagText, 8 + nameLbl.Width + 12, 4, 1, Pal.Grey);
+
+            var hint = PixelUI.Lbl(_frame, "HudHint", "C: PC  W: BENCH  ESC: MENU", 0, 4, 1, Pal.Grey);
+            hint.Move(PixelUI.RW - 8 - hint.Width, 4);
+        }
+
+        static Sprite HudSprite()
+        {
+            var p = new Painter(PixelUI.RW, 20, Pal.Navy0);
+            p.Rect(0, 18, PixelUI.RW, 1, Pal.Edge);
+            p.Rect(0, 19, PixelUI.RW, 1, Pal.Ink);
+            return p.ToSprite();
+        }
+
+        void BuildToast()
+        {
+            _toast = PixelUI.Lbl(_frame, "Toast", " ", PixelUI.RW / 2f, 336, 1, Pal.Amber, Pal.Ink, null, true);
+            _toast.Img.enabled = false;
+        }
+
+        // ---------------- duraklatma menüsü ----------------
+        void BuildPauseMenu()
+        {
+            var root = PixelUI.Rt("PauseMenu", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
+            var dim = root.gameObject.AddComponent<Image>();
+            dim.sprite = PixelArt.WhiteSprite;
+            dim.color = new Color32(3, 5, 14, 185);
+            dim.raycastTarget = true;
+
+            const int w = 200, h = 122;
+            int x = (PixelUI.RW - w) / 2, y = (PixelUI.RH - h) / 2 - 8;
+            PixelUI.Block("Shadow", root, x + 4, y + 4, w, h, new Color32(0, 0, 0, 150));
+            var win = PixelUI.Rt("Window", root, new Vector2(x, y), new Vector2(w, h));
+            var img = win.gameObject.AddComponent<Image>();
+            img.sprite = PixelArt.Window(w, h, "PAUSED.EXE");
+            img.raycastTarget = true;
+
+            string name = string.IsNullOrEmpty(GameSession.Project.Name) ? "UNNAMED STARTUP" : GameSession.Project.Name;
+            PixelUI.Lbl(win, "Project", name, w / 2f, 21, 1, Pal.Amber, null, null, true);
+            _btnResume = PixelUI.Button(win, "BtnResume", 14, 38, 172, 20, "RESUME", Resume, _audio, Navigation.Mode.Vertical);
+            PixelUI.Button(win, "BtnMenu", 14, 64, 172, 20, "MAIN MENU", ToMainMenu, _audio, Navigation.Mode.Vertical);
+            PixelUI.Button(win, "BtnQuit", 14, 90, 172, 20, "QUIT TO DESKTOP", Quit, _audio, Navigation.Mode.Vertical);
+
+            _pauseRoot = root.gameObject;
+            _pauseRoot.SetActive(false);
+        }
+
+        void BuildOverlays()
+        {
+            if (PlayerPrefs.GetInt(KCrt, 1) != 1) return;
+            var crt = PixelUI.Rt("CRT", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
+            PixelUI.Pic("Vignette", crt, PixelArt.Vignette(), 0, 0);
+            PixelUI.Pic("Scanlines", crt, PixelArt.Scanlines(), 0, 0);
+        }
+
+        // =====================================================================
+        //  MANTIK
+        // =====================================================================
+        void Pause()
+        {
+            if (_paused || _leaving) return;
+            _paused = true;
+            Time.timeScale = 0f;
+            _pauseRoot.SetActive(true);
+            foreach (var h in _hotspots) h.Hover = false;
+            PixelUI.SelectSilently(_btnResume);
+            _audio.Click();
+        }
+
+        void Resume()
+        {
+            if (!_paused) return;
+            _paused = false;
+            Time.timeScale = 1f;
+            _pauseRoot.SetActive(false);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        void ToMainMenu()
+        {
+            if (_leaving) return;
+            Time.timeScale = 1f;
+            if (!SceneFader.Go(menuSceneName))
+            {
+                ShowToast("SCENE NOT FOUND: " + menuSceneName, Pal.Red);
+                _audio.Error();
+                return;
+            }
+            _leaving = true;
+        }
+
+        void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        void OnItemChanged(OfficeItem item, bool present)
+        {
+            string n = OfficeVisualController.DisplayName(item);
+            if (present)
+            {
+                ShowToast("NEW IN THE OFFICE: " + n, Pal.Green);
+                _audio.Boot();
+            }
+            else
+            {
+                ShowToast("REPOSSESSED: " + n, Pal.Red);
+                _audio.Error();
+            }
+        }
+
+        void ShowToast(string msg, Color32 col)
+        {
+            PixelUI.Recolor(_toast, col);
+            _toast.Set(msg);
+            _toast.Img.enabled = true;
+            _toast.Img.color = Color.white;
+            _toastT = 3f;
+        }
+
+        // =====================================================================
+        //  GÜNCELLEME
+        // =====================================================================
+        void Update()
+        {
+            float t = Time.unscaledTime - _t0, dt = Time.unscaledDeltaTime;
+            HandleInput();
+            UpdateScreens(t);
+            UpdateBlinkers(t);
+            UpdateHotspots(t);
+            UpdatePauseSelection();
+
+            if (_toastT > 0f)
+            {
+                _toastT -= dt;
+                _toast.Img.color = new Color(1, 1, 1, Mathf.Clamp01(_toastT / 0.6f));
+                if (_toastT <= 0f) _toast.Img.enabled = false;
+            }
+        }
+
+        void UpdateScreens(float t)
+        {
+            if (t < _nextScreen) return;
+            _nextScreen = t + 0.125f;
+            if (_office.Has(OfficeItem.MainComputer))
+            {
+                PixelArt.CodeScreen(_pMain, t);
+                _pMain.Upload(_tMain);
+            }
+            if (_office.Has(OfficeItem.SecondMonitor))
+            {
+                OfficeArt.UsersScreen(_pSec, t);
+                _pSec.Upload(_tSec);
+            }
+        }
+
+        void UpdateBlinkers(float t)
+        {
+            for (int i = 0; i < _rackLeds.Length; i++)
+            {
+                if (t < _ledNext[i]) continue;
+                _ledOn[i] = !_ledOn[i];
+                _ledNext[i] = t + UnityEngine.Random.Range(0.15f, 1.6f);
+                Color32 on = (i % 5 == 3 && UnityEngine.Random.value < 0.3f) ? Pal.Red : (i % 3 == 0 ? Pal.Amber : Pal.Green);
+                _rackLeds[i].color = _ledOn[i] ? on : Pal.RackDim;
+            }
+
+            bool redOn = ((int)(t * 1.6f)) % 2 == 0;
+            _bbRed.color = redOn ? Pal.Red : Pal.H("#3a1a1f");
+            _bbGreen.color = redOn ? Pal.H("#123a22") : Pal.Green;
+            _solderLed.color = ((int)(t * 3f)) % 3 == 0 ? Pal.Amber : Pal.Red;
+
+            for (int i = 0; i < _steam.Length; i++)
+            {
+                float ph = (t * 0.6f + i / 3f) % 1f;
+                float y = OfficeArt.SteamY - ph * 9f;
+                float x = OfficeArt.SteamX + i + Mathf.Sin(ph * 6f + i) * 1.5f;
+                _steam[i].rectTransform.anchoredPosition = new Vector2(Mathf.Round(x), -Mathf.Round(y));
+                _steam[i].color = new Color(0.86f, 0.9f, 1f, (1f - ph) * 0.6f);
+            }
+
+            for (int i = 0; i < _stars.Length; i++)
+            {
+                if (t < _starNext[i]) continue;
+                _starNext[i] = t + UnityEngine.Random.Range(0.4f, 2.6f);
+                _stars[i].color = UnityEngine.Random.value < 0.5f ? Pal.White : Pal.StarDim;
+            }
+        }
+
+        void UpdateHotspots(float t)
+        {
+            bool blink = ((int)(t * 4f)) % 4 != 0;
+            foreach (var h in _hotspots)
+            {
+                bool show = h.Hover && !_paused && !_leaving && h.Available();
+                h.Outline.enabled = show && blink;
+                h.Label.Img.enabled = show;
+            }
+        }
+
+        void UpdatePauseSelection()
+        {
+            if (!_paused) return;
+            var es = EventSystem.current;
+            if (es == null) return;
+            if (es.currentSelectedGameObject != null) { _lastPauseSel = es.currentSelectedGameObject; return; }
+            var go = _lastPauseSel != null && _lastPauseSel.activeInHierarchy ? _lastPauseSel : _btnResume.gameObject;
+            var sel = go.GetComponent<Selectable>();
+            if (sel != null) PixelUI.SelectSilently(sel);
+        }
+
+        void HandleInput()
+        {
+            bool esc = false, keyC = false, keyW = false;
+#if ENABLE_INPUT_SYSTEM
+            var kb = Keyboard.current;
+            if (kb != null)
+            {
+                esc = kb.escapeKey.wasPressedThisFrame;
+                keyC = kb.cKey.wasPressedThisFrame;
+                keyW = kb.wKey.wasPressedThisFrame;
+#if UNITY_EDITOR
+                // test kısayolları (sadece editörde): F5 büyü, F6 haciz
+                OfficeItem it;
+                if (kb.f5Key.wasPressedThisFrame) _office.GrowNext(out it);
+                if (kb.f6Key.wasPressedThisFrame) _office.RepossessNext(out it);
+#endif
+            }
+#else
+            esc = Input.GetKeyDown(KeyCode.Escape);
+            keyC = Input.GetKeyDown(KeyCode.C);
+            keyW = Input.GetKeyDown(KeyCode.W);
+#endif
+            if (_leaving) return;
+            if (esc)
+            {
+                if (_paused) { _audio.Back(); Resume(); }
+                else Pause();
+                return;
+            }
+            if (_paused) return;
+            if (keyC) Activate(_hsComputer);
+            if (keyW) Activate(_hsBench);
+        }
+    }
+}
