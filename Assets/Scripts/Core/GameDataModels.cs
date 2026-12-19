@@ -35,6 +35,13 @@ namespace FakeItTillYouCrash.Core
         // GDD 4.3: "AI ile Tamamla" kaç kez kullanıldı (kanıt kartları ve Teknoloji Balonu sonu için)
         public int AiUses;
 
+        // GDD 4.3: kritik hata (boş = yok)
+        public string IncidentCode = "";
+        public float WeekDowntime;           // bu haftanın ne kadarı sunucular kapalı geçti (0..1)
+        public int IncidentsTotal, IncidentsResolved;
+
+        public bool HasIncident { get { return !string.IsNullOrEmpty(IncidentCode); } }
+
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
         public List<float> CashHistory = new List<float>();
 
@@ -56,6 +63,8 @@ namespace FakeItTillYouCrash.Core
         public double Revenue, Expenses;
         public int UserDelta, NewUsers, LostUsers;
         public float StabilityDelta;
+        public float Downtime;               // haftanın kapalı geçen kısmı
+        public string NewIncident;           // bu hafta sonunda yeni kritik hata çıktıysa kodu
         public double Net { get { return Revenue - Expenses; } }
     }
 
@@ -89,7 +98,9 @@ namespace FakeItTillYouCrash.Core
             float rep = Mathf.Clamp(s.Reputation / 50f, 0f, 2f);
 
             // gelir/gider haftanın başındaki kullanıcıya göre
-            r.Revenue = s.Users * cfg.weeklyRevenuePerUser;
+            float down = Mathf.Clamp01(s.WeekDowntime);
+            r.Downtime = down;
+            r.Revenue = s.Users * cfg.weeklyRevenuePerUser * (1f - down);   // kapalıyken gelir yok
             r.Expenses = WeeklyExpenses(s, cfg);
             s.Cash += r.Revenue - r.Expenses;
             if (s.CashHistory == null) s.CashHistory = new List<float>();
@@ -98,7 +109,7 @@ namespace FakeItTillYouCrash.Core
 
             // organik büyüme ve kayıp
             r.NewUsers = Mathf.RoundToInt(cfg.baseOrganicUsers * rep * stab01 + s.Users * cfg.organicGrowthPct * stab01);
-            r.LostUsers = Mathf.RoundToInt(s.Users * cfg.churnPct * (1f - stab01) * 2f);
+            r.LostUsers = Mathf.RoundToInt(s.Users * cfg.churnPct * (1f - stab01) * 2f + s.Users * cfg.incidentChurnPct * down);
             int before = s.Users;
             s.Users = Mathf.Max(0, s.Users + r.NewUsers - r.LostUsers);
             r.UserDelta = s.Users - before;
@@ -114,6 +125,19 @@ namespace FakeItTillYouCrash.Core
             s.LastUserDelta = r.UserDelta;
             s.Week++;
             s.WeekProgress = 0f;
+            s.WeekDowntime = 0f;
+
+            // gizli teknik borç + kullanıcı sayısı -> kritik hata
+            if (!s.HasIncident)
+            {
+                var inc = IncidentSystem.Roll(s, cfg, GameSession.Project);
+                if (inc != null)
+                {
+                    s.IncidentCode = inc.Code;
+                    s.IncidentsTotal++;
+                    r.NewIncident = inc.Code;
+                }
+            }
             return r;
         }
     }

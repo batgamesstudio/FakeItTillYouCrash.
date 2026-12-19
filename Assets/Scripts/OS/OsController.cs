@@ -53,7 +53,7 @@ namespace FakeItTillYouCrash.OS
             _zoomFrom = zoomFrom;
             _apps.Add(new CodeEditorApp());
             _apps.Add(new CodepediaApp());
-            _apps.Add(new DocsApp());
+            _apps.Add(new DevDocsApp());
             _apps.Add(new FeedrApp());
             _apps.Add(new BankApp());
             _apps.Add(new MarketApp());
@@ -110,6 +110,7 @@ namespace FakeItTillYouCrash.OS
         {
             if (!IsOpen) return;
             IsOpen = false;
+            OsApp.KeyboardCaptured = false;
             if (_animDir == 0) _animT = 1f;
             _animDir = -1;
             _audio.Back();
@@ -206,6 +207,7 @@ namespace FakeItTillYouCrash.OS
         void Minimize(OsWindow w)
         {
             w.Minimized = true;
+            OsApp.KeyboardCaptured = false;
             w.Group.gameObject.SetActive(false);
             if (_focused == w) FocusTopmost(); else RefreshChrome();
         }

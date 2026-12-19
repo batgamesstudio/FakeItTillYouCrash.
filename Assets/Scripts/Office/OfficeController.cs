@@ -48,6 +48,10 @@ namespace FakeItTillYouCrash.Office
         FakeItTillYouCrash.OS.OsController _os;
         FakeItTillYouCrash.RnD.WorkbenchView _bench;
         PText _keyHints;
+        PText _incidentBanner;
+        string _bannerStr;
+        float _alarmNext;
+        int _alarmBurst;
 #if UNITY_EDITOR
         PText _debug;          // sadece editörde: gizli teknik borcu gösterir (F8)
         bool _debugOn;
@@ -258,6 +262,8 @@ void BuildHud()
             _hud.Build(_frame, _audio, _clock, name);
             _hud.Refresh(GameSession.Company, 0f, 0f);
 
+            _incidentBanner = PixelUI.Lbl(_frame, "IncidentBanner", " ", PixelUI.RW / 2f, 23, 1, Pal.Red, Pal.Ink, null, true);
+            _incidentBanner.Img.enabled = false;
             _keyHints = PixelUI.Lbl(_frame, "KeyHints", "C: COMPUTER  W: WORKBENCH  SPACE: PAUSE  1-3: SPEED  ESC: MENU",
                         PixelUI.RW / 2f, 346, 1, Pal.Grey, Pal.Ink, null, true);
         }
@@ -404,12 +410,41 @@ void OnItemChanged(OfficeItem item, bool present)
             GameSession.SaveCompany();
         }
 
-        void OnWeekAdvanced(WeekReport r)
+void OnWeekAdvanced(WeekReport r)
         {
+            if (!string.IsNullOrEmpty(r.NewIncident))
+            {
+                var inc = IncidentSystem.Find(r.NewIncident);
+                ShowToast("CRITICAL: " + inc.Title + "! SERVERS DOWN.", Pal.Red);
+                _alarmBurst = 3;
+                _alarmNext = 0f;
+                return;
+            }
             string msg = "WEEK " + r.Week + " DONE: " + (r.Net >= 0 ? "+" : "") + OfficeHud.Money(r.Net)
                        + "   USERS " + (r.UserDelta >= 0 ? "+" : "") + r.UserDelta;
+            if (r.Downtime > 0.01f) msg += "   DOWNTIME " + Mathf.RoundToInt(r.Downtime * 100f) + "%";
             ShowToast(msg, r.Net >= 0 ? Pal.Green : Pal.Amber);
             _audio.Tick();
+        }
+
+        /// <summary>Kritik hata sürerken: yanıp sönen şerit + aralıklı alarm.</summary>
+        void UpdateIncident(float t)
+        {
+            var inc = IncidentSystem.Current;
+            if (inc == null)
+            {
+                _incidentBanner.Img.enabled = false;
+                _alarmBurst = 0;
+                return;
+            }
+            string s = "!! SERVERS DOWN: " + inc.Title + "  -  OPEN DEVDOCS AND PATCH IT !!";
+            if (s != _bannerStr) { _bannerStr = s; _incidentBanner.Set(s); }
+            _incidentBanner.Img.enabled = ((int)(t * 2.5f)) % 3 != 0;
+
+            if (_paused || t < _alarmNext) return;
+            _audio.Error();
+            if (_alarmBurst > 0) { _alarmBurst--; _alarmNext = t + 0.35f; }
+            else _alarmNext = t + 9f;
         }
 
         void OnSpeedChanged(int speed)
@@ -441,6 +476,7 @@ void OnItemChanged(OfficeItem item, bool present)
             UpdateScreens(t);
             UpdateBlinkers(t);
             UpdateHotspots(t);
+            UpdateIncident(t);
             UpdatePauseSelection();
 
             if (_toastT > 0f)
@@ -457,7 +493,9 @@ void OnItemChanged(OfficeItem item, bool present)
             _nextScreen = t + 0.125f;
             if (_office.Has(OfficeItem.MainComputer))
             {
-                PixelArt.CodeScreen(_pMain, t);
+                var inc = IncidentSystem.Current;
+                if (inc != null) OfficeArt.ErrorScreen(_pMain, t, inc.Code, inc.Name);
+                else PixelArt.CodeScreen(_pMain, t);
                 _pMain.Upload(_tMain);
             }
             if (_office.Has(OfficeItem.SecondMonitor))
@@ -548,6 +586,15 @@ void OnItemChanged(OfficeItem item, bool present)
                 if (kb.f8Key.wasPressedThisFrame) _debugOn = !_debugOn;
                 if (kb.f9Key.wasPressedThisFrame) { var cs = GameSession.Company; cs.TechnicalDebt = Mathf.Min(100f, cs.TechnicalDebt + 10f); GameSession.SaveCompany(); }
                 if (kb.f10Key.wasPressedThisFrame) { GameSession.Company.TechnicalDebt = 0f; GameSession.SaveCompany(); }
+                // F11: anında kritik hata (test)
+                if (kb.f11Key.wasPressedThisFrame && !GameSession.Company.HasIncident)
+                {
+                    var d = IncidentSystem.Pick(GameSession.Project);
+                    GameSession.Company.IncidentCode = d.Code;
+                    GameSession.Company.IncidentsTotal++;
+                    GameSession.SaveCompany();
+                    OnWeekAdvanced(new WeekReport { Week = GameSession.Company.Week, NewIncident = d.Code });
+                }
 #endif
             }
 #else
@@ -560,6 +607,12 @@ void OnItemChanged(OfficeItem item, bool present)
             if (Input.GetKeyDown(KeyCode.Alpha3)) speedKey = GameClock.SpeedFast;
 #endif
             if (_leaving) return;
+            if (_os.IsOpen && !_paused && FakeItTillYouCrash.OS.OsApp.KeyboardCaptured)
+            {
+                // bir uygulamanın metin alanı yazım alıyor: sadece ESC (yazımı bırak) çalışır
+                if (esc) { FakeItTillYouCrash.OS.OsApp.KeyboardCaptured = false; _audio.Back(); }
+                return;
+            }
             if (_os.IsOpen && !_paused)
             {
                 // işletim sistemi açıkken ESC oturumu kapatır; C/W ofis kısayolları devre dışı

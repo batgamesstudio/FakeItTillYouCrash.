@@ -496,6 +496,26 @@ namespace FakeItTillYouCrash.Office
         }
 
         // ==================================================================
+        //  KRİTİK HATA EKRANI (ana monitör)
+        // ==================================================================
+        public static void ErrorScreen(Painter p, float t, string code, string name)
+        {
+            bool flash = ((int)(t * 4f)) % 2 == 0;
+            p.Clear(flash ? H("#3a0a12") : H("#1a0509"));
+            p.Frame(0, 0, p.W, p.H, Pal.Red);
+            p.Frame(1, 1, p.W - 2, p.H - 2, flash ? Pal.Red : H("#5a1018"));
+            // üçgen uyarı işareti
+            int cx = p.W / 2;
+            for (int i = 0; i < 9; i++) p.Rect(cx - i / 2 - 1, 3 + i, i + 2, 1, Pal.Amber);
+            p.Rect(cx - 1, 6, 1, 3, Pal.Ink);
+            p.Set(cx - 1, 10, Pal.Ink);
+            PixelFont.Draw(p, (p.W - PixelFont.Width(code, 1)) / 2, 11, code, Pal.Red, 1);
+            string n = PixelFont.Width(name, 1) > p.W - 4 ? "FATAL" : name;
+            PixelFont.Draw(p, (p.W - PixelFont.Width(n, 1)) / 2, 23, n, Pal.White, 1);
+            if (flash) PixelFont.Draw(p, (p.W - PixelFont.Width("SERVER DOWN", 1)) / 2, 36, "SERVER DOWN", Pal.Amber, 1);
+        }
+
+        // ==================================================================
         //  İKİNCİ MONİTÖR EKRANI (animasyonlu kullanıcı grafiği)
         // ==================================================================
         public static void UsersScreen(Painter p, float t)

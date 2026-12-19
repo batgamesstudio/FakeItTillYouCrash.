@@ -21,6 +21,9 @@ namespace FakeItTillYouCrash.OS
         /// <summary>Başka bir uygulamayı açar: (uygulama kimliği, argüman). OsController kurar.</summary>
         public static System.Action<string, string> RequestOpen;
 
+        /// <summary>Bir uygulamanın metin alanı klavyeyi tutuyor mu? (Ofis kısayolları bu sırada çalışmaz.)</summary>
+        public static bool KeyboardCaptured;
+
         /// <summary>Uygulama dışarıdan bir argümanla açıldığında (ör. CODEPEDIA maddesi).</summary>
         public virtual void OnArgument(string arg) { }
 
@@ -258,56 +261,6 @@ namespace FakeItTillYouCrash.OS
         {
             var s = GameSession.Company;
             _score.Set(s.FeatureCount + " X " + Mathf.RoundToInt(s.Stability) + "% = " + Mathf.RoundToInt(s.ProductScore));
-        }
-    }
-
-    // =========================================================================
-    //  DEVDOCS.EXE — hata kodu rehberi (arama + yama aşama 8'de)
-    // =========================================================================
-    public sealed class DocsApp : OsApp
-    {
-        public override string Id { get { return "docs"; } }
-        public override string Title { get { return "DEVDOCS.EXE"; } }
-        public override string Label { get { return "DEVDOCS"; } }
-        public override string IconRows { get { return IconDocs; } }
-        public override Color32 IconColor { get { return Pal.TextLight; } }
-        public override Vector2Int Size { get { return new Vector2Int(300, 172); } }
-
-        PText _status;
-        float _next;
-
-        public override void Build(RectTransform c, int w, int h, ChipAudio audio)
-        {
-            PixelUI.Pic("Search", c, PixelUI.FieldSprite(w - 8, 18, Pal.Edge), 4, 2);
-            L(c, "SEARCH AN ERROR CODE...", 10, 6, Pal.DisText);
-
-            L(c, "KNOWN ERROR CODES", 6, 26, Pal.Grey);
-            L(c, "ERR_402", 10, 40, Pal.Red);
-            L(c, "MEMORY LEAK", 64, 40, Pal.TextLight);
-            L(c, "ERR_109", 10, 52, Pal.Red);
-            L(c, "VOLTAGE SURGE", 64, 52, Pal.TextLight);
-            Line(c, 70, w);
-
-            L(c, "SYSTEM STATUS", 6, 78, Pal.Grey);
-            _status = L(c, " ", 6, 90, Pal.Green);
-            L(c, "NO ACTIVE INCIDENTS.", 6, 104, Pal.Grey);
-            _next = 0f;
-            Refresh();
-        }
-
-        public override void Tick(float t, float dt)
-        {
-            if (t < _next) return;
-            _next = t + 0.5f;
-            Refresh();
-        }
-
-        void Refresh()
-        {
-            float st = GameSession.Company.Stability;
-            if (st >= 60f) { PixelUI.Recolor(_status, Pal.Green); _status.Set("ALL SYSTEMS NOMINAL"); }
-            else if (st >= 35f) { PixelUI.Recolor(_status, Pal.Amber); _status.Set("MINOR GLITCHES REPORTED"); }
-            else { PixelUI.Recolor(_status, Pal.Red); _status.Set("UNSTABLE: EXPECT INCIDENTS"); }
         }
     }
 

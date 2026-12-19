@@ -48,6 +48,19 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("Kararlılık her hafta hedefe bu oranda yaklaşır.")]
         [Range(0, 1)] public float stabilityRecovery = 0.15f;
 
+        [Header("Incidents (GDD 4.3)")]
+        [Tooltip("Teknik borç 100 ve kullanıcı tam ölçekteyken haftalık kritik hata olasılığı.")]
+        [Range(0, 1)] public float incidentMaxChance = 0.5f;
+        [Tooltip("Bu kullanıcı sayısında hata olasılığı tam değerine ulaşır.")]
+        public float incidentUserScale = 400f;
+        [Tooltip("Sunucular bütün hafta kapalı kalırsa kaybedilen kullanıcı oranı.")]
+        [Range(0, 1)] public float incidentChurnPct = 0.08f;
+        [Tooltip("Yama süresi (saniye).")]
+        public float patchTimeLimit = 15f;
+        [Tooltip("Başarılı yamanın gizli teknik borçtan düştüğü miktar.")]
+        public float patchDebtRelief = 15f;
+        public float patchStabilityBonus = 5f;
+
         static EconomyConfigSO _active;
 
         public static EconomyConfigSO Active
