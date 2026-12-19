@@ -61,6 +61,18 @@ namespace FakeItTillYouCrash.Core
         public float patchDebtRelief = 15f;
         public float patchStabilityBonus = 5f;
 
+        [Header("Marketing (GDD 4.4)")]
+        [Tooltip("1.000 $ kampanya, uyumlu kitle, itibar 50 ve kararlılık 100 iken gelen yeni kullanıcı.")]
+        public float marketingUsersPer1k = 70f;
+        [Tooltip("Kararlılık bunun altındayken reklam linci (backlash) riski başlar.")]
+        public float backlashStabilityThreshold = 50f;
+        [Tooltip("Linte kaybedilen itibar (5.000 $ kampanyada bunun 1.5 katı).")]
+        public float backlashRepLoss = 20f;
+        [Tooltip("Linçte kaybedilen mevcut kullanıcı oranı.")]
+        [Range(0, 1)] public float backlashChurnPct = 0.1f;
+        [Tooltip("Başarılı kampanyanın itibar artışı.")]
+        public float campaignRepGain = 2f;
+
         static EconomyConfigSO _active;
 
         public static EconomyConfigSO Active

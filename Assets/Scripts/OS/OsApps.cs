@@ -263,32 +263,4 @@ namespace FakeItTillYouCrash.OS
             _score.Set(s.FeatureCount + " X " + Mathf.RoundToInt(s.Stability) + "% = " + Mathf.RoundToInt(s.ProductScore));
         }
     }
-
-    // =========================================================================
-    //  FEEDR.APP — sosyal medya paneli (kampanyalar aşama 9'da)
-    // =========================================================================
-    public sealed class FeedrApp : OsApp
-    {
-        public override string Id { get { return "feedr"; } }
-        public override string Title { get { return "FEEDR.APP"; } }
-        public override string Label { get { return "FEEDR"; } }
-        public override string IconRows { get { return IconFeed; } }
-        public override Color32 IconColor { get { return Pal.Magenta; } }
-        public override Vector2Int Size { get { return new Vector2Int(240, 196); } }
-
-        public override void Build(RectTransform c, int w, int h, ChipAudio audio)
-        {
-            var p = GameSession.Project;
-            string name = string.IsNullOrEmpty(p.Name) ? "UNNAMED STARTUP" : p.Name;
-            L(c, "PINNED POST", 6, 2, Pal.Grey);
-            L(c, name, 6, 16, Pal.Cyan);
-            L(c, "@" + TextUtil.Handle(p.Name), 6, 27, Pal.Grey);
-            int per = (w - 12) / PixelFont.Advance;
-            string body = "INTRODUCING " + name + "! " + (string.IsNullOrEmpty(p.Description) ? "" : p.Description);
-            L(c, TextUtil.WrapClamp(body, per, 7), 6, 42, Pal.TextLight);
-            Line(c, 132, w);
-            L(c, "LIKES 0   SHARES 0", 6, 138, Pal.Magenta);
-            L(c, "NO CAMPAIGNS RUNNING.", 6, 154, Pal.Grey);
-        }
-    }
 }

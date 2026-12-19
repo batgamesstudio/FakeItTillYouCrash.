@@ -42,6 +42,12 @@ namespace FakeItTillYouCrash.Core
 
         public bool HasIncident { get { return !string.IsNullOrEmpty(IncidentCode); } }
 
+        // GDD 4.4: sosyal medya kampanyası (hafta sonunda sonuçlanır)
+        public bool CampaignActive;
+        public int CampaignBudget, CampaignPlatform, CampaignAudience;
+        public int CampaignsRun, Backlashes;
+        public List<FeedPost> Feed = new List<FeedPost>();
+
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
         public List<float> CashHistory = new List<float>();
 
@@ -55,6 +61,14 @@ namespace FakeItTillYouCrash.Core
         public double Spendable { get { return Cash + CreditLimit; } }
     }
 
+    /// <summary>FEEDR akışındaki bir gönderi. Mood: 1 olumlu, 0 nötr, -1 olumsuz, 2 reklam, 3 rakip.</summary>
+    [Serializable]
+    public sealed class FeedPost
+    {
+        public string Author, Text;
+        public int Mood, Week;
+    }
+
     /// <summary>Bir haftanın sonunda üretilen özet.</summary>
     [Serializable]
     public sealed class WeekReport
@@ -65,6 +79,8 @@ namespace FakeItTillYouCrash.Core
         public float StabilityDelta;
         public float Downtime;               // haftanın kapalı geçen kısmı
         public string NewIncident;           // bu hafta sonunda yeni kritik hata çıktıysa kodu
+        public bool CampaignRan, Backlash;
+        public int CampaignUsers, BacklashLostUsers;
         public double Net { get { return Revenue - Expenses; } }
     }
 
@@ -112,6 +128,8 @@ namespace FakeItTillYouCrash.Core
             r.LostUsers = Mathf.RoundToInt(s.Users * cfg.churnPct * (1f - stab01) * 2f + s.Users * cfg.incidentChurnPct * down);
             int before = s.Users;
             s.Users = Mathf.Max(0, s.Users + r.NewUsers - r.LostUsers);
+            // sosyal medya kampanyası + haftalık akış gönderileri
+            MarketingSystem.ResolveWeek(s, cfg, GameSession.Project, r);
             r.UserDelta = s.Users - before;
 
             // kararlılık, gizli teknik borcun belirlediği hedefe doğru kayar

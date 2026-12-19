@@ -420,6 +420,19 @@ void OnWeekAdvanced(WeekReport r)
                 _alarmNext = 0f;
                 return;
             }
+            if (r.Backlash)
+            {
+                ShowToast("BACKLASH! " + "@" + TextUtil.Handle(GameSession.Project.Name) + "FAIL IS TRENDING. -" + r.BacklashLostUsers + " USERS", Pal.Red);
+                _audio.Error();
+                return;
+            }
+            if (r.CampaignRan)
+            {
+                ShowToast("CAMPAIGN RESULTS: +" + r.CampaignUsers + " NEW USERS. WEEK " + r.Week + " NET "
+                          + (r.Net >= 0 ? "+" : "") + OfficeHud.Money(r.Net), Pal.Magenta);
+                _audio.Boot();
+                return;
+            }
             string msg = "WEEK " + r.Week + " DONE: " + (r.Net >= 0 ? "+" : "") + OfficeHud.Money(r.Net)
                        + "   USERS " + (r.UserDelta >= 0 ? "+" : "") + r.UserDelta;
             if (r.Downtime > 0.01f) msg += "   DOWNTIME " + Mathf.RoundToInt(r.Downtime * 100f) + "%";
