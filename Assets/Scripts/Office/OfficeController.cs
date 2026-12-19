@@ -48,6 +48,11 @@ namespace FakeItTillYouCrash.Office
         FakeItTillYouCrash.OS.OsController _os;
         FakeItTillYouCrash.RnD.WorkbenchView _bench;
         PText _keyHints;
+#if UNITY_EDITOR
+        PText _debug;          // sadece editörde: gizli teknik borcu gösterir (F8)
+        bool _debugOn;
+        string _debugStr;
+#endif
         readonly List<Hotspot> _hotspots = new List<Hotspot>();
         Hotspot _hsComputer, _hsBench;
 
@@ -430,6 +435,9 @@ void OnItemChanged(OfficeItem item, bool present)
             float t = Time.unscaledTime - _t0, dt = Time.unscaledDeltaTime;
             HandleInput();
             _hud.Refresh(GameSession.Company, t, dt);
+#if UNITY_EDITOR
+            UpdateDebug();
+#endif
             UpdateScreens(t);
             UpdateBlinkers(t);
             UpdateHotspots(t);
@@ -536,6 +544,10 @@ void OnItemChanged(OfficeItem item, bool present)
                 if (kb.f5Key.wasPressedThisFrame) _office.GrowNext(out it);
                 if (kb.f6Key.wasPressedThisFrame) _office.RepossessNext(out it);
                 if (kb.f7Key.wasPressedThisFrame && !_paused) _clock.AdvanceNow();
+                // F8: gizli teknik borcu göster, F9: +10 borç, F10: borcu sıfırla
+                if (kb.f8Key.wasPressedThisFrame) _debugOn = !_debugOn;
+                if (kb.f9Key.wasPressedThisFrame) { var cs = GameSession.Company; cs.TechnicalDebt = Mathf.Min(100f, cs.TechnicalDebt + 10f); GameSession.SaveCompany(); }
+                if (kb.f10Key.wasPressedThisFrame) { GameSession.Company.TechnicalDebt = 0f; GameSession.SaveCompany(); }
 #endif
             }
 #else
@@ -571,5 +583,25 @@ void OnItemChanged(OfficeItem item, bool present)
             if (keyC) Activate(_hsComputer);
             if (keyW) Activate(_hsBench);
         }
-    }
+    
+
+#if UNITY_EDITOR
+        void UpdateDebug()
+        {
+            if (_debug == null)
+            {
+                _debug = PixelUI.Lbl(_frame, "DebugDebt", " ", 8, 24, 1, Pal.Amber, Pal.Ink, null);
+                _debug.Img.raycastTarget = false;
+            }
+            _debug.Img.enabled = _debugOn;
+            if (!_debugOn) return;
+            var s = GameSession.Company;
+            var cfg = EconomyConfigSO.Active;
+            float target = Mathf.Clamp(cfg.stabilityBaseline - s.TechnicalDebt * cfg.debtStabilityPenalty, 5f, 100f);
+            string str = "[EDITOR] TECH DEBT " + s.TechnicalDebt.ToString("0.0") + "  AI USES " + s.AiUses
+                       + "  STAB TARGET " + target.ToString("0") + "%  (F9 +10 / F10 RESET)";
+            if (str != _debugStr) { _debugStr = str; _debug.Set(str); }
+        }
+#endif
+}
 }

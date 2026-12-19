@@ -32,6 +32,9 @@ namespace FakeItTillYouCrash.Core
         public int CodesSolved;
         public bool CircuitDone, CodeDone;
 
+        // GDD 4.3: "AI ile Tamamla" kaç kez kullanıldı (kanıt kartları ve Teknoloji Balonu sonu için)
+        public int AiUses;
+
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
         public List<float> CashHistory = new List<float>();
 

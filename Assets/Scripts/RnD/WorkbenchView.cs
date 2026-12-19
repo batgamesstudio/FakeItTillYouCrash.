@@ -36,6 +36,13 @@ namespace FakeItTillYouCrash.RnD
         float _solvedT;
         bool _solveHandled;
 
+        // AI kopilotu (GDD 4.3)
+        const float AiStepTime = 0.035f;
+        bool _aiRunning, _usedAi;
+        int _aiNet, _aiStep;
+        float _aiAcc;
+        string _aiLine;
+
         PText _header, _nets, _modName, _modCircuit, _modCode, _modShipped;
         readonly List<PText> _legendOk = new List<PText>();
         GameObject _doneGroup;
@@ -83,9 +90,7 @@ namespace FakeItTillYouCrash.RnD
 
             // butonlar
             _btnReset = PixelUI.Button(_root, "BtnReset", 372, 260, 76, 20, "RESET", ResetBoard, _audio, Navigation.Mode.Horizontal);
-            _btnAi = PixelUI.Button(_root, "BtnAi", 452, 260, 100, 20, "AI ASSIST", null, _audio, Navigation.Mode.Horizontal);
-            _btnAi.interactable = false;   // GDD 4.3 — aşama 7
-            _btnAi.Refresh();
+            _btnAi = PixelUI.Button(_root, "BtnAi", 452, 260, 100, 20, "AI ASSIST", StartAi, _audio, Navigation.Mode.Horizontal);
             PixelUI.Button(_root, "BtnBack", 556, 260, 72, 20, "BACK", Close, _audio, Navigation.Mode.Horizontal);
         }
 
@@ -132,7 +137,14 @@ namespace FakeItTillYouCrash.RnD
         {
             if (!IsOpen) return;
             IsOpen = false;
-            if (_pz != null) _pz.PointerUp();
+            if (_aiRunning)
+            {
+                // kapatılırken AI işini anında bitirir
+                _aiRunning = false;
+                _pz.ApplySolution();
+                OnSolved();
+            }
+            else if (_pz != null) _pz.PointerUp();
             if (_animDir == 0) _animT = 1f;
             _animDir = -1;
             _audio.Back();
@@ -175,6 +187,9 @@ namespace FakeItTillYouCrash.RnD
             _pzModule = s.ModulesShipped;
             _solveHandled = false;
             _solvedT = 0f;
+            _aiRunning = false;
+            _usedAi = false;
+            _aiLine = null;
             _doneGroup.SetActive(false);
             BuildBoard();
             BuildLegend();
@@ -186,6 +201,8 @@ namespace FakeItTillYouCrash.RnD
         {
             _mode = Mode.Done;
             _pz = null;
+            _aiLine = null;
+            _aiRunning = false;
             foreach (Transform c in _boardRoot) Destroy(c.gameObject);
             foreach (Transform c in _legendRoot) Destroy(c.gameObject);
             _legendOk.Clear();
@@ -195,7 +212,7 @@ namespace FakeItTillYouCrash.RnD
 
         void ResetBoard()
         {
-            if (_pz == null || _solvedT > 0f) return;
+            if (_pz == null || _solvedT > 0f || _aiRunning) return;
             _pz.ClearAll();
             _dirty = true;
             RefreshPanels();
@@ -251,10 +268,17 @@ namespace FakeItTillYouCrash.RnD
             _modCode.Set("CODE     " + (s.CodeDone ? "[DONE]" : "[PENDING]"));
             _modShipped.Set("SHIPPED " + s.ModulesShipped + "   FEATURES " + s.FeatureCount);
 
-            _header.Set(_mode == Mode.Practice ? "BREADBOARD // PRACTICE (NO REWARD)"
-                      : _mode == Mode.Done ? "BREADBOARD // IDLE" : "BREADBOARD // R&D BUILD");
-            _btnReset.interactable = _pz != null;
+            if (_aiLine != null) { PixelUI.Recolor(_header, Pal.Cyan); _header.Set(_aiLine); }
+            else
+            {
+                PixelUI.Recolor(_header, Pal.Amber);
+                _header.Set(_mode == Mode.Practice ? "BREADBOARD // PRACTICE (NO REWARD)"
+                          : _mode == Mode.Done ? "BREADBOARD // IDLE" : "BREADBOARD // R&D BUILD");
+            }
+            _btnReset.interactable = _pz != null && !_aiRunning;
             _btnReset.Refresh();
+            _btnAi.interactable = _mode == Mode.Puzzle && _pz != null && !_pz.Solved && !_aiRunning && _solvedT <= 0f;
+            _btnAi.Refresh();
 
             if (_pz == null) { _nets.Set(" "); return; }
             int done = _pz.ConnectedCount;
@@ -285,7 +309,7 @@ namespace FakeItTillYouCrash.RnD
             return true;
         }
 
-        bool InputBlocked { get { return _pz == null || IsAnimating || !IsOpen || _solvedT > 0f; } }
+        bool InputBlocked { get { return _pz == null || IsAnimating || !IsOpen || _solvedT > 0f || _aiRunning; } }
 
         void OnDown(PointerEventData e)
         {
@@ -325,7 +349,7 @@ namespace FakeItTillYouCrash.RnD
             if (_pz.Solved && !_solveHandled) OnSolved();
         }
 
-        void OnSolved()
+void OnSolved()
         {
             _solveHandled = true;
             _solvedT = 1.3f;
@@ -334,13 +358,55 @@ namespace FakeItTillYouCrash.RnD
             {
                 var s = GameSession.Company;
                 string name = RdSystem.CurrentModuleName();
+                if (_usedAi) RdSystem.RegisterAiUse(s, true, s.CircuitsSolved);   // gizli teknik borç
                 bool shipped = RdSystem.CompleteCircuit(s);
                 GameSession.SaveCompany();
-                if (_toast != null)
-                    _toast(shipped ? "MODULE SHIPPED: " + name + "  +1 FEATURE" : "CIRCUIT SOLDERED! NOW WRITE THE CODE.", Pal.Green);
+                string msg = shipped ? "MODULE SHIPPED: " + name + "  +1 FEATURE"
+                           : _usedAi ? "AI: CIRCUIT DONE. " + RdSystem.AiQuip()
+                           : "CIRCUIT SOLDERED! NOW WRITE THE CODE.";
+                if (_toast != null) _toast(msg, _usedAi && !shipped ? Pal.Cyan : Pal.Green);
             }
             else if (_toast != null) _toast("PRACTICE BOARD COMPLETE.", Pal.Green);
             RefreshPanels();
+        }
+
+        // =====================================================================
+        //  AI KOPİLOTU (GDD 4.3)
+        // =====================================================================
+        void StartAi()
+        {
+            if (_mode != Mode.Puzzle || _pz == null || _pz.Solved || _aiRunning || _solvedT > 0f) return;
+            _pz.ClearAll();
+            _aiRunning = true;
+            _usedAi = true;
+            _aiNet = 0;
+            _aiStep = 0;
+            _aiAcc = 0f;
+            _aiLine = "AI COPILOT: ROUTING WIRES...";
+            _dirty = true;
+            RefreshPanels();
+        }
+
+        void AiStep()
+        {
+            var n = _pz.Nets[_aiNet];
+            if (_aiStep == 0) _pz.PointerDown(n.Solution[0]);
+            else { _pz.DragTo(n.Solution[_aiStep]); _audio.Key(); }
+            _aiStep++;
+            _dirty = true;
+            if (_aiStep < n.Solution.Count) return;
+
+            _pz.PointerUp();
+            _audio.Click();
+            _aiNet++;
+            _aiStep = 0;
+            if (_aiNet >= _pz.Nets.Count)
+            {
+                _aiRunning = false;
+                _aiLine = "AI COPILOT: " + RdSystem.AiQuip();
+                OnSolved();
+            }
+            else RefreshPanels();
         }
 
         // =====================================================================
@@ -356,6 +422,16 @@ namespace FakeItTillYouCrash.RnD
                 else if (_animDir < 0 && _animT <= 0f) { _animDir = 0; _root.gameObject.SetActive(false); }
             }
             if (!IsVisible) return;
+
+            if (_aiRunning)
+            {
+                _aiAcc += Time.unscaledDeltaTime;
+                while (_aiRunning && _aiAcc >= AiStepTime)
+                {
+                    _aiAcc -= AiStepTime;
+                    AiStep();
+                }
+            }
 
             if (_solvedT > 0f)
             {

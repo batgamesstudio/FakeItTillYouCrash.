@@ -34,6 +34,13 @@ namespace FakeItTillYouCrash.OS
         bool _solved;
         float _solvedT;
 
+        // AI kopilotu (GDD 4.3)
+        const float AiStepTime = 0.3f;
+        bool _aiRunning, _usedAi;
+        int _aiIdx;
+        float _aiAcc;
+        PixelButton _btnAi;
+
         // görünüm
         RectTransform _c, _codeRoot, _paletteRoot, _testsRoot;
         ChipAudio _audio;
@@ -63,9 +70,7 @@ namespace FakeItTillYouCrash.OS
 
             _btnRun = PixelUI.Button(c, "BtnRun", 6, 214, 96, 18, "RUN TESTS", RunTests, audio, Navigation.Mode.None);
             _btnClear = PixelUI.Button(c, "BtnClear", 106, 214, 60, 18, "CLEAR", ClearAll, audio, Navigation.Mode.None);
-            var ai = PixelUI.Button(c, "BtnAi", 170, 214, 90, 18, "AI ASSIST", null, audio, Navigation.Mode.None);
-            ai.interactable = false;   // GDD 4.3 — aşama 7
-            ai.Refresh();
+            _btnAi = PixelUI.Button(c, "BtnAi", 170, 214, 90, 18, "AI ASSIST", StartAi, audio, Navigation.Mode.None);
             PixelUI.Button(c, "BtnHelp", 264, 214, 20, 18, "?", OpenHelp, audio, Navigation.Mode.None);
             _status = L(c, " ", 290, 218, Pal.Grey);
 
@@ -116,6 +121,8 @@ namespace FakeItTillYouCrash.OS
             _pzModule = s.ModulesShipped;
             _solved = false;
             _solvedT = 0f;
+            _aiRunning = false;
+            _usedAi = false;
             _active = 0;
             if (_c != null) Rebuild();
         }
@@ -137,7 +144,9 @@ namespace FakeItTillYouCrash.OS
             bool done = _mode == Mode.Done;
             _doneGroup.SetActive(done);
             _btnRun.interactable = !done; _btnRun.Refresh();
-            _btnClear.interactable = !done; _btnClear.Refresh();
+            _btnClear.interactable = !done && !_aiRunning; _btnClear.Refresh();
+            _btnAi.interactable = _mode == Mode.Puzzle && _pz != null && !_solved && !_aiRunning;
+            _btnAi.Refresh();
             RefreshHeader();
             if (done) { _status.Set(" "); return; }
 
@@ -287,7 +296,8 @@ namespace FakeItTillYouCrash.OS
         void RefreshStatus()
         {
             if (_pz == null) return;
-            if (_solved) { PixelUI.Recolor(_status, Pal.Green); _status.Set("ALL TESTS PASSED!"); return; }
+            if (_aiRunning) { PixelUI.Recolor(_status, Pal.Cyan); _status.Set("AI: WRITING CODE..."); return; }
+            if (_solved) { PixelUI.Recolor(_status, Pal.Green); _status.Set(_usedAi ? "AI: 99% SURE. SHIPPED." : "ALL TESTS PASSED!"); return; }
             bool ran = _pz.Tests.Count > 0 && _pz.Tests[0].Ran;
             if (ran)
             {
@@ -310,7 +320,7 @@ namespace FakeItTillYouCrash.OS
         // =====================================================================
         void SelectSlot(int i)
         {
-            if (_pz == null || _solved) return;
+            if (_pz == null || _solved || _aiRunning) return;
             _active = i;
             RefreshSlots();
             RefreshPalette();
@@ -318,7 +328,7 @@ namespace FakeItTillYouCrash.OS
 
         void PickToken(int oi)
         {
-            if (_pz == null || _solved || _active < 0) return;
+            if (_pz == null || _solved || _active < 0 || _aiRunning) return;
             _pz.Blanks[_active].Choice = oi;
             if (_pz.Tests.Count > 0 && _pz.Tests[0].Ran) { _pz.ClearResults(); Rebuild(); }
             // sıradaki boş boşluğa geç
@@ -336,7 +346,7 @@ namespace FakeItTillYouCrash.OS
 
         void ClearAll()
         {
-            if (_pz == null || _solved) return;
+            if (_pz == null || _solved || _aiRunning) return;
             _pz.ClearChoices();
             _active = 0;
             Rebuild();
@@ -344,7 +354,7 @@ namespace FakeItTillYouCrash.OS
 
         void RunTests()
         {
-            if (_pz == null || _solved) return;
+            if (_pz == null || _solved || _aiRunning) return;
             if (!_pz.AllFilled)
             {
                 PixelUI.Recolor(_status, Pal.Amber);
@@ -358,7 +368,7 @@ namespace FakeItTillYouCrash.OS
             Rebuild();
         }
 
-        void OnSolved()
+void OnSolved()
         {
             _solved = true;
             _solvedT = 1.6f;
@@ -367,16 +377,59 @@ namespace FakeItTillYouCrash.OS
             {
                 var s = GameSession.Company;
                 string name = RdSystem.CurrentModuleName();
+                if (_usedAi) RdSystem.RegisterAiUse(s, false, s.CodesSolved);   // gizli teknik borç
                 bool shipped = RdSystem.CompleteCode(s);
                 GameSession.SaveCompany();
-                if (Toast != null)
-                    Toast(shipped ? "MODULE SHIPPED: " + name + "  +1 FEATURE" : "CODE MERGED! NOW SOLDER THE CIRCUIT.", Pal.Green);
+                string msg = shipped ? "MODULE SHIPPED: " + name + "  +1 FEATURE"
+                           : _usedAi ? "AI: CODE DONE. " + RdSystem.AiQuip()
+                           : "CODE MERGED! NOW SOLDER THE CIRCUIT.";
+                if (Toast != null) Toast(msg, _usedAi && !shipped ? Pal.Cyan : Pal.Green);
             }
             else if (Toast != null) Toast("PRACTICE CODE PASSED.", Pal.Green);
         }
 
+        // =====================================================================
+        //  AI KOPİLOTU (GDD 4.3)
+        // =====================================================================
+        void StartAi()
+        {
+            if (_mode != Mode.Puzzle || _pz == null || _solved || _aiRunning) return;
+            _pz.ClearChoices();
+            _aiRunning = true;
+            _usedAi = true;
+            _aiIdx = 0;
+            _aiAcc = 0f;
+            _active = 0;
+            Rebuild();
+        }
+
+        void AiStep()
+        {
+            if (_aiIdx < _pz.Blanks.Count)
+            {
+                var b = _pz.Blanks[_aiIdx];
+                b.Choice = b.Answer;
+                _active = _aiIdx;
+                _aiIdx++;
+                _audio.Key();
+                RefreshSlots();
+                RefreshPalette();
+                return;
+            }
+            _aiRunning = false;
+            int pass = _pz.RunTests();
+            if (pass == _pz.Tests.Count) OnSolved();
+            Rebuild();
+        }
+
         public override void Tick(float t, float dt)
         {
+            if (_aiRunning)
+            {
+                _aiAcc += dt;
+                if (_aiAcc >= AiStepTime) { _aiAcc = 0f; AiStep(); }
+                return;
+            }
             if (_solvedT > 0f)
             {
                 _solvedT -= dt;

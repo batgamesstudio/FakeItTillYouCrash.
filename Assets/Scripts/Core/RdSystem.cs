@@ -8,6 +8,34 @@ namespace FakeItTillYouCrash.Core
     {
         public const float ShipStabilityBonus = 3f;
 
+        // ---- GDD 4.3: AI kısayolu
+        public const float AiCircuitDebt = 8f, AiCodeDebt = 10f, AiDebtPerDifficulty = 1f, AiDebtDifficultyCap = 5f;
+
+        static readonly string[] AiQuips =
+        {
+            "LGTM! SHIPPING IT.",
+            "CONFIDENCE: 99.7%",
+            "I TESTED IT IN MY HEAD.",
+            "WORKS ON MY MACHINE.",
+            "NO ISSUES FOUND. PROBABLY.",
+            "OPTIMIZED. DO NOT LOOK INSIDE."
+        };
+
+        public static string AiQuip() { return AiQuips[UnityEngine.Random.Range(0, AiQuips.Length)]; }
+
+        /// <summary>Bir AI kullanımının gizli teknik borç maliyeti.</summary>
+        public static float AiDebt(bool circuit, int difficulty)
+        {
+            return (circuit ? AiCircuitDebt : AiCodeDebt) + System.Math.Min(AiDebtDifficultyCap, difficulty * AiDebtPerDifficulty);
+        }
+
+        /// <summary>AI kullanımını kaydeder ve GİZLİ teknik borcu artırır (oyuncuya gösterilmez).</summary>
+        public static void RegisterAiUse(CompanyRuntimeState s, bool circuit, int difficulty)
+        {
+            s.TechnicalDebt = System.Math.Min(100f, s.TechnicalDebt + AiDebt(circuit, difficulty));
+            s.AiUses++;
+        }
+
         public static string ModuleName(CompanyRuntimeState s, PuzzleLexicon lx)
         {
             string[] names =
