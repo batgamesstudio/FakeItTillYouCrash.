@@ -49,6 +49,7 @@ namespace FakeItTillYouCrash.Core
             float m = Multiplier(cfg);
             if (m <= 0f) return;
             var s = GameSession.Company;
+            if (s.GameOver) return;   // oyun bitti: zaman durur
             float add = Time.deltaTime * m / Mathf.Max(0.1f, cfg.secondsPerWeek);
             s.WeekProgress += add;
             if (s.HasIncident) s.WeekDowntime += add;   // sunucular kapalı geçen süre

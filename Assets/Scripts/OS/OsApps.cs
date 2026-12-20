@@ -57,11 +57,11 @@ namespace FakeItTillYouCrash.OS
         public override string Label { get { return "BANK"; } }
         public override string IconRows { get { return IconBank; } }
         public override Color32 IconColor { get { return Pal.Green; } }
-        public override Vector2Int Size { get { return new Vector2Int(300, 206); } }
+        public override Vector2Int Size { get { return new Vector2Int(300, 236); } }
 
         const int Bars = 12, ChartX = 6, ChartTop = 130, ChartH = 50, BarW = 20, BarGap = 3;
 
-        PText _cash, _limit, _used, _avail, _rev, _cost, _net, _runway, _runwayNote, _noData;
+        PText _cash, _limit, _used, _avail, _rev, _cost, _net, _runway, _runwayNote, _noData, _econ, _repo;
         Image[] _bars;
         Image _zero;
         float _next;
@@ -93,6 +93,9 @@ namespace FakeItTillYouCrash.OS
             _bars = new Image[Bars];
             for (int i = 0; i < Bars; i++)
                 _bars[i] = PixelUI.Block("Bar" + i, c, ChartX + i * (BarW + BarGap), ChartTop, BarW, 1, Pal.Green);
+            Line(c, ChartTop + ChartH + 4, w);
+            _econ = L(c, " ", 6, ChartTop + ChartH + 9, Pal.Grey);
+            _repo = L(c, " ", 6, ChartTop + ChartH + 21, Pal.Grey);
             _noData = L(c, "NO DATA YET. FINISH A WEEK.", 0, ChartTop + 18, Pal.Grey);
             _noData.Move((w - _noData.Width) / 2f, ChartTop + 18);
             _next = 0f;
@@ -134,8 +137,9 @@ namespace FakeItTillYouCrash.OS
                 _net.Set("NET      " + (net >= 0 ? "+" : "") + TextUtil.Money(net));
             }
 
-            double revenue = s.Users * cfg.weeklyRevenuePerUser;
-            double burn = CompanySimulation.WeeklyExpenses(s, cfg) - revenue;
+            double revenue = s.Users * cfg.weeklyRevenuePerUser * InvestmentAndCrisisManager.RevenueMultiplier(s, cfg);
+            double burn = CompanySimulation.WeeklyExpenses(s, cfg) + InvestmentAndCrisisManager.WeeklyInterest(s, cfg) - revenue;
+            RefreshEconomy(s, cfg);
             if (burn <= 0)
             {
                 PixelUI.Recolor(_runway, Pal.Green);
@@ -151,6 +155,38 @@ namespace FakeItTillYouCrash.OS
             }
 
             RefreshChart(s);
+        }
+
+        /// <summary>GDD 6.2: kriz, faiz ve haciz durumu.</summary>
+        void RefreshEconomy(CompanyRuntimeState s, EconomyConfigSO cfg)
+        {
+            float rate = InvestmentAndCrisisManager.InterestRate(s, cfg) * 100f;
+            if (InvestmentAndCrisisManager.InCrisis(s))
+            {
+                PixelUI.Recolor(_econ, Pal.Red);
+                _econ.Set("CRISIS " + s.EconCrisisWeeks + "W: REVENUE -40%, INTEREST " + rate.ToString("0.0", TextUtil.En) + "%");
+            }
+            else
+            {
+                PixelUI.Recolor(_econ, Pal.Grey);
+                _econ.Set("ECONOMY OK.  INTEREST " + rate.ToString("0.0", TextUtil.En) + "%/WEEK ON DEBT");
+            }
+            if (InvestmentAndCrisisManager.OverLimit(s))
+            {
+                string next = InvestmentAndCrisisManager.NextRepossession(s);
+                PixelUI.Recolor(_repo, Pal.Red);
+                _repo.Set("OVER LIMIT! NEXT REPO: " + (next != null ? InvestmentAndCrisisManager.ItemName(next) : "-"));
+            }
+            else if (s.ForeclosureLevel > 0)
+            {
+                PixelUI.Recolor(_repo, Pal.Amber);
+                _repo.Set("REPOSSESSIONS SO FAR: " + s.ForeclosureLevel + " / 5");
+            }
+            else
+            {
+                PixelUI.Recolor(_repo, Pal.Dim);
+                _repo.Set("PAST YOUR CREDIT LIMIT, THE BANK TAKES ITEMS.");
+            }
         }
 
         void RefreshChart(CompanyRuntimeState s)

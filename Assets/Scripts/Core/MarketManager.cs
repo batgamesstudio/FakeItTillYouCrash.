@@ -162,7 +162,8 @@ namespace FakeItTillYouCrash.Core
                 if (so == null || !Active(r)) continue;
 
                 // kasa: abonelik geliri - giderler - reklam (çöküşteyken gelir düşer)
-                double revenue = r.Users * so.revenuePerUser * (r.CrisisWeeks > 0 ? 0.3f : 1f);
+                double revenue = r.Users * so.revenuePerUser * (r.CrisisWeeks > 0 ? 0.3f : 1f)
+                                 * InvestmentAndCrisisManager.RevenueMultiplier(s, cfg);   // ekonomik kriz herkesi vurur
                 double costs = so.weeklyCosts + r.Users / 1000f * so.costPer1kUsers + so.adSpend;
                 r.Cash += revenue - costs;
 

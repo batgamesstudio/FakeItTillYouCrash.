@@ -83,6 +83,21 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("Rakiplerin haftalık doğal kullanıcı kaybı (sahipsiz havuza döner).")]
         [Range(0, 0.1f)] public float rivalChurnPct = 0.005f;
 
+        [Header("Economic crisis + foreclosure (GDD 6.2)")]
+        [Tooltip("Kullanılan kredinin haftalık faizi (krizde iki katı).")]
+        [Range(0, 0.1f)] public float creditInterestWeekly = 0.015f;
+        [Tooltip("Kriz yokken her hafta ekonomik kriz başlama olasılığı.")]
+        [Range(0, 0.5f)] public float crisisWeeklyChance = 0.03f;
+        [Tooltip("İlk kriz en erken bu haftada başlayabilir.")]
+        public int crisisMinWeek = 12;
+        [Tooltip("Bir kriz bittikten sonra yenisi için bekleme (hafta).")]
+        public int crisisCooldownWeeks = 15;
+        public int crisisMinWeeks = 6, crisisMaxWeeks = 10;
+        [Tooltip("Krizde abonelik geliri çarpanı (GDD: %40 düşüş).")]
+        [Range(0, 1)] public float crisisRevenueMult = 0.6f;
+        [Tooltip("Kredi limiti aşıldıktan sonra hacizden önceki uyarı haftası.")]
+        public int foreclosureGraceWeeks = 1;
+
         static EconomyConfigSO _active;
 
         public static EconomyConfigSO Active

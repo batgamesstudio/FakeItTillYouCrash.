@@ -65,6 +65,15 @@ namespace FakeItTillYouCrash.Core
         public double Valuation;             // son kazanılan turun değerlemesi
         public double FundingRaised;
 
+        // GDD 6.2: ekonomik kriz + haciz
+        public int EconCrisisWeeks;          // >0: kriz sürüyor (kalan hafta)
+        public int EconCrises, LastCrisisWeek;
+        public int ForeclosureLevel;         // 0..5 (5 = ana bilgisayar gitti)
+        public int WeeksOverLimit;           // kaç haftadır kredi limiti aşık
+        public double InterestPaidTotal;
+        public bool GameOver;
+        public string EndingId = "";         // aşama 14: oyun sonu türü
+
         // ofiste duran eşyalar (OfficeItem adları)
         public List<string> OfficeItems = new List<string>();
 
@@ -126,6 +135,10 @@ namespace FakeItTillYouCrash.Core
         public string Overtook;              // bu hafta puanca geçilen rakip, yoksa null
         public bool OpportunityRan;
         public string InvestorCalling;       // bu hafta açılan yatırım turu
+        public double Interest;              // bu haftanın kredi faizi (giderlere dahil)
+        public bool CrisisStarted, CrisisEnded, FinalNotice, GameOver;
+        public List<string> Repossessed = new List<string>();   // haczedilen ofis eşyaları (OfficeItem adları)
+        public List<string> Bought = new List<string>();        // büyüyerek alınan eşyalar
         public string OpportunityTarget;
         // pazar haberleri (ofiste sırayla bildirim): Mood 1 oyuncu için iyi, -1 kötü, 0 nötr
         public List<string> News = new List<string>();
@@ -173,8 +186,11 @@ namespace FakeItTillYouCrash.Core
             // gelir/gider haftanın başındaki kullanıcıya göre
             float down = Mathf.Clamp01(s.WeekDowntime);
             r.Downtime = down;
-            r.Revenue = s.Users * cfg.weeklyRevenuePerUser * (1f - down);   // kapalıyken gelir yok
-            r.Expenses = WeeklyExpenses(s, cfg);
+            r.Revenue = s.Users * cfg.weeklyRevenuePerUser * (1f - down)    // kapalıyken gelir yok
+                        * InvestmentAndCrisisManager.RevenueMultiplier(s, cfg); // GDD 6.2: krizde -%40
+            r.Interest = InvestmentAndCrisisManager.WeeklyInterest(s, cfg);
+            r.Expenses = WeeklyExpenses(s, cfg) + r.Interest;
+            s.InterestPaidTotal += r.Interest;
             s.Cash += r.Revenue - r.Expenses;
             if (s.CashHistory == null) s.CashHistory = new List<float>();
             s.CashHistory.Add((float)s.Cash);
@@ -217,6 +233,9 @@ namespace FakeItTillYouCrash.Core
                     r.NewIncident = inc.Code;
                 }
             }
+
+            // GDD 6.2: ekonomik kriz, haciz ve ofis büyümesi
+            InvestmentAndCrisisManager.EndOfWeek(s, cfg, r);
             return r;
         }
     }

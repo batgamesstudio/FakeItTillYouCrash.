@@ -72,6 +72,153 @@ namespace FakeItTillYouCrash.Core
             }
         }
 
+        // ------------------------------------------------------------------ GDD 6.2: ekonomik kriz
+
+        public static bool InCrisis(CompanyRuntimeState s) { return s.EconCrisisWeeks > 0; }
+
+        public static float RevenueMultiplier(CompanyRuntimeState s, EconomyConfigSO cfg)
+        {
+            return InCrisis(s) ? cfg.crisisRevenueMult : 1f;
+        }
+
+        public static float InterestRate(CompanyRuntimeState s, EconomyConfigSO cfg)
+        {
+            return cfg.creditInterestWeekly * (InCrisis(s) ? 2f : 1f);
+        }
+
+        /// <summary>Kullanılan kredinin (eksi nakit) haftalık faizi.</summary>
+        public static double WeeklyInterest(CompanyRuntimeState s, EconomyConfigSO cfg)
+        {
+            return s.Cash < 0 ? -s.Cash * InterestRate(s, cfg) : 0.0;
+        }
+
+        // ------------------------------------------------------------------ GDD 6.2: haciz
+
+        /// <summary>Haciz sırası (OfficeItem adları): 1 İkinci Monitör, 2 Kahve, 3 Lehim, 4 Sunucu Rafı, 5 Ana Bilgisayar.</summary>
+        public static readonly string[] ForeclosureOrder = { "SecondMonitor", "CoffeeMachine", "SolderingStation", "ServerRack", "MainComputer" };
+
+        /// <summary>Zenginleştikçe alınan eşyalar ve fiyatları (haczedilen lehim istasyonu önce geri alınır).</summary>
+        public static readonly string[] GrowthOrder = { "SolderingStation", "SecondMonitor", "CoffeeMachine", "Plant", "ServerRack" };
+
+        public static double ItemValue(string item)
+        {
+            switch (item)
+            {
+                case "SecondMonitor": return 1500;
+                case "CoffeeMachine": return 800;
+                case "Plant": return 300;
+                case "SolderingStation": return 2500;
+                case "ServerRack": return 5000;
+                default: return 0;
+            }
+        }
+
+        public static string ItemName(string item)
+        {
+            switch (item)
+            {
+                case "MainComputer": return "MAIN COMPUTER";
+                case "SecondMonitor": return "SECOND MONITOR";
+                case "CoffeeMachine": return "COFFEE MACHINE";
+                case "Plant": return "OFFICE PLANT";
+                case "SolderingStation": return "SOLDERING STATION";
+                default: return "SERVER RACK";
+            }
+        }
+
+        public static bool HasItem(CompanyRuntimeState s, string item) { return s.OfficeItems != null && s.OfficeItems.Contains(item); }
+
+        /// <summary>Kredi limiti aşıldı mı (haciz tehlikesi)?</summary>
+        public static bool OverLimit(CompanyRuntimeState s) { return s.Spendable < 0; }
+
+        /// <summary>Sıradaki hacizde gidecek eşya (yoksa null).</summary>
+        public static string NextRepossession(CompanyRuntimeState s)
+        {
+            foreach (var it in ForeclosureOrder) if (HasItem(s, it)) return it;
+            return null;
+        }
+
+        /// <summary>AdvanceWeek sonunda: kriz zarı/geri sayımı, haciz, ofis büyümesi.</summary>
+        public static void EndOfWeek(CompanyRuntimeState s, EconomyConfigSO cfg, WeekReport rep)
+        {
+            if (s.OfficeItems == null) s.OfficeItems = new List<string>();
+
+            // --- ekonomik kriz
+            if (InCrisis(s))
+            {
+                s.EconCrisisWeeks--;
+                if (s.EconCrisisWeeks == 0)
+                {
+                    s.LastCrisisWeek = s.Week;
+                    rep.CrisisEnded = true;
+                    rep.AddNews("THE ECONOMIC CRISIS IS OVER. REVENUE AND INTEREST BACK TO NORMAL.", 1);
+                }
+            }
+            else if (s.Week >= cfg.crisisMinWeek && (s.LastCrisisWeek == 0 || s.Week - s.LastCrisisWeek >= cfg.crisisCooldownWeeks)
+                     && Random.value < cfg.crisisWeeklyChance)
+            {
+                s.EconCrisisWeeks = Random.Range(cfg.crisisMinWeeks, cfg.crisisMaxWeeks + 1);
+                s.EconCrises++;
+                rep.CrisisStarted = true;
+                rep.AddNews("ECONOMIC CRISIS! REVENUE -40% AND INTEREST X2 FOR " + s.EconCrisisWeeks + " WEEKS.", -1);
+                MarketingSystem.AddPost(s, "@MARKETWATCH", "MARKETS CRASH. SUBSCRIPTIONS ARE THE FIRST THING PEOPLE CANCEL. STARTUPS, HOLD ON TIGHT.", -1);
+            }
+
+            // --- haciz
+            if (OverLimit(s))
+            {
+                s.WeeksOverLimit++;
+                if (s.WeeksOverLimit <= cfg.foreclosureGraceWeeks)
+                {
+                    rep.FinalNotice = true;
+                    string next = NextRepossession(s);
+                    rep.AddNews("FINAL NOTICE: YOU ARE OVER YOUR CREDIT LIMIT. NEXT WEEK THEY TAKE THE " + (next != null ? ItemName(next) : "OFFICE") + ".", -1);
+                }
+                else
+                {
+                    string item = NextRepossession(s);
+                    if (item != null)
+                    {
+                        s.OfficeItems.Remove(item);
+                        rep.Repossessed.Add(item);
+                        int idx = System.Array.IndexOf(ForeclosureOrder, item);
+                        s.ForeclosureLevel = Mathf.Max(s.ForeclosureLevel, idx + 1);
+                        double back = ItemValue(item) * 0.5;   // ikinci el satış borca sayılır
+                        s.Cash += back;
+                        if (item == "MainComputer")
+                        {
+                            s.GameOver = true;
+                            s.EndingId = "BANKRUPT";
+                            rep.GameOver = true;
+                        }
+                        else rep.AddNews("REPOSSESSED: " + ItemName(item) + (back > 0 ? " (+" + TextUtil.Money(back) + " TOWARDS YOUR DEBT)" : "") + ".", -1);
+                    }
+                }
+            }
+            else
+            {
+                s.WeeksOverLimit = 0;
+                Grow(s, rep);
+            }
+        }
+
+        /// <summary>Kasa rahatsa sıradaki eksik eşyayı alır (haftada en fazla bir tane).</summary>
+        static void Grow(CompanyRuntimeState s, WeekReport rep)
+        {
+            if (rep.Net < 0 || InCrisis(s)) return;
+            foreach (var it in GrowthOrder)
+            {
+                if (HasItem(s, it)) continue;
+                double cost = ItemValue(it);
+                bool urgent = it == "SolderingStation";
+                if (s.Cash < cost * (urgent ? 2 : 4)) return;
+                s.Cash -= cost;
+                s.OfficeItems.Add(it);
+                rep.Bought.Add(it);
+                return;
+            }
+        }
+
         // ------------------------------------------------------------------ kanıt kartları
 
         static bool Earned(CompanyRuntimeState s, string id)

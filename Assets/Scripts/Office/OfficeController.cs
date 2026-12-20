@@ -120,6 +120,7 @@ namespace FakeItTillYouCrash.Office
 
             _audio.Boot();
             if (playMusic) _audio.StartMusic();
+            if (GameSession.Company.GameOver) EndGame();
         }
 
 void OnDestroy()
@@ -254,6 +255,13 @@ void UseComputer()
 void UseBench()
         {
             foreach (var h in _hotspots) h.Hover = false;
+            if (!_office.Has(OfficeItem.SolderingStation))
+            {
+                // GDD 6.2: lehim istasyonu haczedildiyse devre kurulamaz
+                ShowToast("NO SOLDERING STATION. IT WAS REPOSSESSED. GET OUT OF DEBT TO BUY IT BACK.", Pal.Red);
+                _audio.Error();
+                return;
+            }
             _bench.Open();
         }
 
@@ -468,7 +476,79 @@ void OnWeekAdvanced(WeekReport r)
                     int mood = i < r.NewsMood.Count ? r.NewsMood[i] : 0;
                     _newsC.Enqueue(mood > 0 ? Pal.Amber : (mood < 0 ? Pal.Red : Pal.TextLight));
                 }
+            ApplyOfficeChanges(r);
+            if (r.GameOver) { EndGame(); return; }
             WeekToast(r);
+        }
+
+        /// <summary>GDD 6.2: haciz ve büyüme ile değişen eşyaları odaya yansıtır.</summary>
+        void ApplyOfficeChanges(WeekReport r)
+        {
+            foreach (var n in r.Repossessed)
+            {
+                try { _office.SetItem((OfficeItem)Enum.Parse(typeof(OfficeItem), n), false, true, false); }
+                catch (ArgumentException) { }
+            }
+            foreach (var n in r.Bought)
+            {
+                try { _office.SetItem((OfficeItem)Enum.Parse(typeof(OfficeItem), n), true, true, false); }
+                catch (ArgumentException) { }
+                if (_newsQ.Count < 5) { _newsQ.Enqueue("NEW IN THE OFFICE: " + InvestmentAndCrisisManager.ItemName(n) + "!"); _newsC.Enqueue(Pal.Green); }
+            }
+            if (r.Repossessed.Count > 0) _audio.Error();
+        }
+
+        // ---------------- GDD 6.2: kriz göstergesi + oyun sonu ----------------
+        PText _econLbl;
+        float _econNext;
+        RectTransform _endPanel;
+
+        void UpdateEcon(float t)
+        {
+            if (_econLbl == null)
+            {
+                _econLbl = PixelUI.Lbl(_frame, "Econ", " ", 0, 23, 1, Pal.Red, Pal.Ink, null);
+                _econLbl.Img.raycastTarget = false;
+            }
+            if (t < _econNext) return;
+            _econNext = t + 0.25f;
+            var s = GameSession.Company;
+            string txt = null;
+            bool blink = Mathf.Repeat(t, 1f) < 0.65f;
+            if (InvestmentAndCrisisManager.OverLimit(s)) txt = "OVER CREDIT LIMIT!";
+            else if (InvestmentAndCrisisManager.InCrisis(s)) txt = "ECONOMIC CRISIS  " + s.EconCrisisWeeks + "W";
+            _econLbl.Img.enabled = txt != null && (blink || !InvestmentAndCrisisManager.OverLimit(s));
+            if (txt != null && _econLbl.Value != txt)
+            {
+                _econLbl.Set(txt);
+                _econLbl.Move(PixelUI.RW - 8 - _econLbl.Width, 23);
+            }
+        }
+
+        /// <summary>Ana bilgisayar da haczedildi: oyun biter (aşama 14'te oyun sonu sahnesine bağlanacak).</summary>
+        void EndGame()
+        {
+            if (_endPanel != null) return;
+            _clock.SetSpeed(GameClock.SpeedPaused);
+            if (_os.IsOpen) _os.Close();
+            if (_bench.IsOpen) _bench.Close();
+            var s = GameSession.Company;
+            GameSession.SaveCompany();
+            _audio.Error();
+            _endPanel = PixelUI.Rt("GameOver", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
+            PixelUI.Block("Dim", _endPanel, 0, 0, PixelUI.RW, PixelUI.RH, new Color32(5, 7, 15, 220), true);
+            PixelUI.Block("Edge", _endPanel, 170, 96, 300, 150, Pal.Ink);
+            PixelUI.Block("Border", _endPanel, 171, 97, 298, 148, Pal.Red);
+            PixelUI.Block("Face", _endPanel, 173, 99, 294, 144, Pal.Navy0);
+            PixelUI.Lbl(_endPanel, "T", "BANKRUPT", PixelUI.RW / 2f, 108, 2, Pal.Red, null, Pal.Ink, true);
+            PixelUI.Lbl(_endPanel, "T2", "THE BANK TOOK YOUR MAIN COMPUTER.", PixelUI.RW / 2f, 132, 1, Pal.White, null, null, true);
+            PixelUI.Lbl(_endPanel, "S1", "WEEKS SURVIVED  " + s.Week, PixelUI.RW / 2f, 152, 1, Pal.Grey, null, null, true);
+            PixelUI.Lbl(_endPanel, "S2", "PEAK MARKET SHARE  " + s.PeakShare.ToString("0.0", TextUtil.En) + "%", PixelUI.RW / 2f, 164, 1, Pal.Grey, null, null, true);
+            PixelUI.Lbl(_endPanel, "S3", "MODULES SHIPPED  " + s.ModulesShipped + "   RIVALS BOUGHT  " + s.Acquisitions, PixelUI.RW / 2f, 176, 1, Pal.Grey, null, null, true);
+            PlayerPrefs.SetInt("fityc_has_save", 0);
+            PlayerPrefs.Save();
+            var b = PixelUI.Button(_endPanel, "Menu", PixelUI.RW / 2f - 60, 210, 120, 18, "MAIN MENU", ToMainMenu, _audio);
+            PixelUI.SelectSilently(b);
         }
 
         void WeekToast(WeekReport r)
@@ -576,6 +656,7 @@ void OnWeekAdvanced(WeekReport r)
             UpdateHotspots(t);
             UpdateIncident(t);
             UpdatePitchButton(t);
+            UpdateEcon(t);
             UpdatePauseSelection();
 
             if (_toastT > 0f)
@@ -710,7 +791,7 @@ void OnWeekAdvanced(WeekReport r)
             if (Input.GetKeyDown(KeyCode.Alpha2)) speedKey = GameClock.SpeedNormal;
             if (Input.GetKeyDown(KeyCode.Alpha3)) speedKey = GameClock.SpeedFast;
 #endif
-            if (_leaving) return;
+            if (_leaving || _endPanel != null) return;
             if (_os.IsOpen && !_paused && FakeItTillYouCrash.OS.OsApp.KeyboardCaptured)
             {
                 // bir uygulamanın metin alanı yazım alıyor: sadece ESC (yazımı bırak) çalışır

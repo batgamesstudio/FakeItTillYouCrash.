@@ -100,7 +100,7 @@ namespace FakeItTillYouCrash.OS
                 string id = a.Id;
                 var b = PixelUI.Button(_list, "Item_" + a.Id, 2, y, 112, 14, a.Name, () => Select(id), _audio, Navigation.Mode.None);
                 if (a.Id == _sel) { b.TextNormal = Pal.Cyan; b.Refresh(); }
-                y += 16;
+                y += 15;
             }
             RebuildPane();
         }
@@ -371,6 +371,10 @@ namespace FakeItTillYouCrash.OS
                   "INVESTORS ASK 2-3 QUESTIONS. ANSWER WITH EVIDENCE CARDS EARNED BY HOW YOU PLAYED. MATCH THE TOPIC FOR +3. WIN 2 QUESTIONS TO GET THE MONEY.",
                   null,
                   "HONEST CODE AND STABLE SERVERS EARN THE BEST CARDS. TRUST CARDS BLOCK THE RIVAL'S DIRTY TRICKS."),
+                A("GAME", "CRISIS", "CRISIS + REPO", "ECONOMIC CRISIS + FORECLOSURE", "REVENUE -40%, INTEREST X2",
+                  "CRISES HIT EVERYONE FOR 6-10 WEEKS. IF YOUR CASH DROPS BELOW YOUR CREDIT LIMIT, THE BANK REPOSSESSES OFFICE ITEMS ONE BY ONE.",
+                  null,
+                  "ORDER: MONITOR, COFFEE, SOLDERING STATION, SERVER RACK, MAIN COMPUTER. LOSE THE LAST ONE AND IT IS GAME OVER."),
                 A("GAME", "ADS", "MARKETING", "MARKETING CAMPAIGNS", "BUDGET + PLATFORM + AUDIENCE",
                   "PAY FOR ADS IN FEEDR. NEW USERS ARRIVE AT THE END OF THE WEEK. BIGGER BUDGETS REACH MORE PEOPLE, BUT EACH EXTRA DOLLAR WORKS A LITTLE LESS.",
                   null,
