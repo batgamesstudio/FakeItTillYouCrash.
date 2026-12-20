@@ -51,6 +51,12 @@ namespace FakeItTillYouCrash.Core
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
         public List<float> CashHistory = new List<float>();
 
+        // GDD 5: pazar havuzu (MarketManager)
+        public int MarketSize;                       // toplam potansiyel kullanıcı (= %100)
+        public List<RivalState> Rivals = new List<RivalState>();
+        public List<float> ShareHistory = new List<float>();   // haftalık pay, en fazla 26
+        public float PeakShare;                      // ulaşılan en yüksek pay (eşik bildirimleri için)
+
         // ofiste duran eşyalar (OfficeItem adları)
         public List<string> OfficeItems = new List<string>();
 
@@ -69,6 +75,21 @@ namespace FakeItTillYouCrash.Core
         public int Mood, Week;
     }
 
+    /// <summary>Bir rakibin çalışma zamanı durumu (profil: RivalCompanySO).</summary>
+    [Serializable]
+    public sealed class RivalState
+    {
+        public string Id;
+        public int Users;
+        public int Features;
+        public float Stability;
+        public float Progress;        // sıradaki özelliğe ilerleme (0..1)
+        public int LastFlow;          // son hafta bu rakipten oyuncuya geçen net kullanıcı
+        public int LastUserDelta;     // son hafta toplam kullanıcı değişimi
+        public bool PlayerAhead;      // oyuncunun puanı bu rakibi geçti mi
+        public bool EverOvertaken;    // oyuncu bu rakibi en az bir kez geçti mi
+    }
+
     /// <summary>Bir haftanın sonunda üretilen özet.</summary>
     [Serializable]
     public sealed class WeekReport
@@ -81,6 +102,10 @@ namespace FakeItTillYouCrash.Core
         public string NewIncident;           // bu hafta sonunda yeni kritik hata çıktıysa kodu
         public bool CampaignRan, Backlash;
         public int CampaignUsers, BacklashLostUsers;
+        public float ShareBefore, ShareAfter;
+        public int MigrationNet;             // rakiplerle net kullanıcı alışverişi
+        public int ShareMilestone;           // bu hafta ilk kez geçilen eşik (%), yoksa 0
+        public string Overtook;              // bu hafta puanca geçilen rakip, yoksa null
         public double Net { get { return Revenue - Expenses; } }
     }
 
@@ -89,7 +114,7 @@ namespace FakeItTillYouCrash.Core
     {
         public static CompanyRuntimeState CreateStart(EconomyConfigSO cfg)
         {
-            return new CompanyRuntimeState
+            var s = new CompanyRuntimeState
             {
                 Week = 1,
                 Cash = cfg.startingCash,
@@ -100,6 +125,8 @@ namespace FakeItTillYouCrash.Core
                 Reputation = cfg.startingReputation,
                 FeatureCount = cfg.startingFeatures
             };
+            MarketManager.Ensure(s, cfg);
+            return s;
         }
 
         public static float WeeklyExpenses(CompanyRuntimeState s, EconomyConfigSO cfg)
@@ -130,6 +157,8 @@ namespace FakeItTillYouCrash.Core
             s.Users = Mathf.Max(0, s.Users + r.NewUsers - r.LostUsers);
             // sosyal medya kampanyası + haftalık akış gönderileri
             MarketingSystem.ResolveWeek(s, cfg, GameSession.Project, r);
+            // pazar havuzu: rakipler + haftalık göç
+            MarketManager.ResolveWeek(s, cfg, GameSession.Project, r, before);
             r.UserDelta = s.Users - before;
 
             // kararlılık, gizli teknik borcun belirlediği hedefe doğru kayar

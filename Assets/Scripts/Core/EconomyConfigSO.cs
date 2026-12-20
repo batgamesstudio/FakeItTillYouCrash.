@@ -73,6 +73,16 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("Başarılı kampanyanın itibar artışı.")]
         public float campaignRepGain = 2f;
 
+        [Header("Market (GDD 5)")]
+        [Tooltip("Pazardaki toplam potansiyel kullanıcı (= %100).")]
+        public int marketSize = 20000;
+        [Tooltip("Haftalık göç hızı: puan farkı büyükken kullanıcıların bu oranına kadar daha iyi ürüne geçer.")]
+        [Range(0, 0.5f)] public float migrationRate = 0.10f;
+        [Tooltip("Rakiplerin her hafta sahipsiz havuzdan kaptığı oran (toplam).")]
+        [Range(0, 0.2f)] public float rivalCaptureRate = 0.02f;
+        [Tooltip("Rakiplerin haftalık doğal kullanıcı kaybı (sahipsiz havuza döner).")]
+        [Range(0, 0.1f)] public float rivalChurnPct = 0.005f;
+
         static EconomyConfigSO _active;
 
         public static EconomyConfigSO Active

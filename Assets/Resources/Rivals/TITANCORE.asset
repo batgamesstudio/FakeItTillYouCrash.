@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a05690958bc76074ba7a311489064d19, type: 3}
+  m_Name: TITANCORE
+  m_EditorClassIdentifier: Assembly-CSharp::FakeItTillYouCrash.Core.RivalCompanySO
+  id: TITANCORE
+  displayName: TITANCORE
+  handle: TITANCORE
+  trait: TECH GIANT (FINAL BOSS)
+  color:
+    serializedVersion: 2
+    rgba: 4283124735
+  order: 3
+  startShare: 25
+  startFeatures: 6
+  startStability: 84
+  reputation: 65
+  weeksPerFeature: 7
+  shipStabilityHit: 3
+  stabilityTarget: 85
+  shipPosts:
+  - TITANCORE {V}.0 - THE ONLY PLATFORM YOU WILL EVER NEED.
+  - ANOTHER RECORD QUARTER. ANOTHER FEATURE. YOU ARE WELCOME.
+  overtakenPosts:
+  - WE HAVE NOTICED {NAME}. WE NOTICE EVERYTHING.
+  - INTERESTING LITTLE STARTUP, {NAME}. HOW MUCH WOULD IT COST?

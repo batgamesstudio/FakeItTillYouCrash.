@@ -426,6 +426,18 @@ void OnWeekAdvanced(WeekReport r)
                 _audio.Error();
                 return;
             }
+            if (r.ShareMilestone > 0)
+            {
+                ShowToast("MILESTONE! YOU NOW OWN " + r.ShareMilestone + "% OF THE MARKET.", Pal.Cyan);
+                _audio.Boot();
+                return;
+            }
+            if (!string.IsNullOrEmpty(r.Overtook))
+            {
+                ShowToast("YOUR PRODUCT NOW BEATS " + r.Overtook + ". THEIR USERS ARE SWITCHING!", Pal.Green);
+                _audio.Boot();
+                return;
+            }
             if (r.CampaignRan)
             {
                 ShowToast("CAMPAIGN RESULTS: +" + r.CampaignUsers + " NEW USERS. WEEK " + r.Week + " NET "

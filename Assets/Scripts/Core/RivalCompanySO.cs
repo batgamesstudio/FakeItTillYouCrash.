@@ -1,0 +1,111 @@
+using System.Collections.Generic;
+using FakeItTillYouCrash.MainMenu;
+using UnityEngine;
+
+namespace FakeItTillYouCrash.Core
+{
+    /// <summary>
+    /// GDD 5 - Rakip şirket profili. Varlıklar: Assets/Resources/Rivals/*.asset
+    /// (Yoksa aşağıdaki varsayılan profiller kullanılır.)
+    /// </summary>
+    [CreateAssetMenu(menuName = "Fake It Till You Crash/Rival Company", fileName = "Rival")]
+    public sealed class RivalCompanySO : ScriptableObject
+    {
+        [Tooltip("Kayıtta kullanılan sabit kimlik.")]
+        public string id = "RIVAL";
+        public string displayName = "RIVAL";
+        [Tooltip("FEEDR adı (@ olmadan).")]
+        public string handle = "RIVAL";
+        public string trait = "";
+        public Color32 color = Pal.Grey;
+        [Tooltip("Tablodaki sıra.")]
+        public int order;
+
+        [Header("Start")]
+        [Range(0, 100)] public float startShare = 10f;
+        public int startFeatures = 3;
+        [Range(0, 100)] public float startStability = 70f;
+        [Range(0, 100)] public float reputation = 50f;
+
+        [Header("Behaviour")]
+        [Tooltip("Ortalama kaç haftada bir yeni özellik çıkarır.")]
+        public float weeksPerFeature = 6f;
+        [Tooltip("Her yeni özellikte kararlılık kaybı (AI'a yaslanan şirketlerde yüksek).")]
+        public float shipStabilityHit = 3f;
+        [Tooltip("Kararlılığın zamanla döndüğü değer.")]
+        [Range(0, 100)] public float stabilityTarget = 75f;
+
+        [Header("Feed")]
+        [Tooltip("Yeni sürüm çıkardığında atılan gönderiler. {V} = özellik sayısı.")]
+        public string[] shipPosts = new string[0];
+        [Tooltip("Oyuncu bu şirketi geçince atılan gönderiler. {NAME} = oyuncunun ürünü.")]
+        public string[] overtakenPosts = new string[0];
+
+        static List<RivalCompanySO> _all;
+
+        /// <summary>Tüm rakipler (sıralı). Resources/Rivals boşsa varsayılanlar.</summary>
+        public static List<RivalCompanySO> All
+        {
+            get
+            {
+                // sahne geçişinde yok edilmiş varsayılanlar varsa yeniden oluştur
+                if (_all != null && _all.Count > 0 && _all[0] != null) return _all;
+                _all = new List<RivalCompanySO>(Resources.LoadAll<RivalCompanySO>("Rivals"));
+                if (_all.Count == 0) _all = Defaults();
+                _all.Sort((a, b) => a.order.CompareTo(b.order));
+                return _all;
+            }
+        }
+
+        public static RivalCompanySO Find(string id)
+        {
+            foreach (var r in All) if (r.id == id) return r;
+            return null;
+        }
+
+        public static List<RivalCompanySO> Defaults()
+        {
+            return new List<RivalCompanySO>
+            {
+                Make("GARAGELABS", "GARAGELABS", "GARAGELABS", "SHIPS FAST, LOW CASH", Pal.Amber, 0,
+                     10f, 2, 70f, 45f, 5f, 3f, 72f,
+                     new[] { "HACKED ALL WEEKEND. VERSION {V} IS LIVE. NO SLEEP, ONLY SHIP.",
+                             "NEW FEATURE OUT! BUILT IN A GARAGE, TESTED IN PRODUCTION." },
+                     new[] { "OK FINE, {NAME} IS GOOD. WE ARE JUST GETTING STARTED.",
+                             "WHO ARE THESE {NAME} PEOPLE AND WHY ARE OUR USERS LEAVING?" }),
+                Make("HYPEAI", "HYPEAI CORP", "HYPEAI_CORP", "BIG ADS, AI-BLOATED CODE", Pal.Magenta, 1,
+                     15f, 4, 55f, 60f, 3f, 8f, 50f,
+                     new[] { "VERSION {V} WRITTEN 100% BY AI. REVOLUTIONARY. DISRUPTIVE. SYNERGY.",
+                             "ANOTHER AI-POWERED FEATURE JUST DROPPED. DO NOT ASK WHAT IT DOES." },
+                     new[] { "{NAME} IS A FAD. OUR AI SAYS SO.",
+                             "WE ARE NOT WORRIED ABOUT {NAME}. AT ALL. STOP ASKING." }),
+                Make("LEGACYTECH", "LEGACYTECH", "LEGACYTECH", "RICH BUT SLOW", Pal.Green, 2,
+                     20f, 4, 88f, 55f, 9f, 2f, 90f,
+                     new[] { "AFTER 3 YEARS OF MEETINGS, VERSION {V} IS FINALLY HERE.",
+                             "NEW FEATURE RELEASED. PLEASE FAX US YOUR FEEDBACK." },
+                     new[] { "OUR BOARD WILL SCHEDULE A MEETING ABOUT {NAME} NEXT QUARTER.",
+                             "{NAME} MOVES FAST. WE PREFER TO MOVE CAREFULLY." }),
+                Make("TITANCORE", "TITANCORE", "TITANCORE", "TECH GIANT (FINAL BOSS)", Pal.Red, 3,
+                     25f, 6, 84f, 65f, 7f, 3f, 85f,
+                     new[] { "TITANCORE {V}.0 - THE ONLY PLATFORM YOU WILL EVER NEED.",
+                             "ANOTHER RECORD QUARTER. ANOTHER FEATURE. YOU ARE WELCOME." },
+                     new[] { "WE HAVE NOTICED {NAME}. WE NOTICE EVERYTHING.",
+                             "INTERESTING LITTLE STARTUP, {NAME}. HOW MUCH WOULD IT COST?" })
+            };
+        }
+
+        static RivalCompanySO Make(string id, string name, string handle, string trait, Color32 col, int order,
+                                   float share, int feats, float stab, float rep, float wpf, float hit, float tgt,
+                                   string[] ship, string[] overtaken)
+        {
+            var r = CreateInstance<RivalCompanySO>();
+            r.name = id;
+            r.hideFlags = HideFlags.DontUnloadUnusedAsset;
+            r.id = id; r.displayName = name; r.handle = handle; r.trait = trait; r.color = col; r.order = order;
+            r.startShare = share; r.startFeatures = feats; r.startStability = stab; r.reputation = rep;
+            r.weeksPerFeature = wpf; r.shipStabilityHit = hit; r.stabilityTarget = tgt;
+            r.shipPosts = ship; r.overtakenPosts = overtaken;
+            return r;
+        }
+    }
+}

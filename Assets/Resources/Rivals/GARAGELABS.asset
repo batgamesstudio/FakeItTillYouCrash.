@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a05690958bc76074ba7a311489064d19, type: 3}
+  m_Name: GARAGELABS
+  m_EditorClassIdentifier: Assembly-CSharp::FakeItTillYouCrash.Core.RivalCompanySO
+  id: GARAGELABS
+  displayName: GARAGELABS
+  handle: GARAGELABS
+  trait: SHIPS FAST, LOW CASH
+  color:
+    serializedVersion: 2
+    rgba: 4282495999
+  order: 0
+  startShare: 10
+  startFeatures: 2
+  startStability: 70
+  reputation: 45
+  weeksPerFeature: 5
+  shipStabilityHit: 3
+  stabilityTarget: 72
+  shipPosts:
+  - HACKED ALL WEEKEND. VERSION {V} IS LIVE. NO SLEEP, ONLY SHIP.
+  - NEW FEATURE OUT! BUILT IN A GARAGE, TESTED IN PRODUCTION.
+  overtakenPosts:
+  - OK FINE, {NAME} IS GOOD. WE ARE JUST GETTING STARTED.
+  - WHO ARE THESE {NAME} PEOPLE AND WHY ARE OUR USERS LEAVING?
