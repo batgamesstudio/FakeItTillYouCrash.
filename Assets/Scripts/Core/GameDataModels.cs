@@ -72,7 +72,14 @@ namespace FakeItTillYouCrash.Core
         public int WeeksOverLimit;           // kaç haftadır kredi limiti aşık
         public double InterestPaidTotal;
         public bool GameOver;
-        public string EndingId = "";         // aşama 14: oyun sonu türü
+        public string EndingId = "";         // MONOPOLY / EXIT / BUBBLE / BANKRUPT
+        public string EndingTitle = "";      // tekel ünvanı vb.
+        public bool XpAwarded;
+        // GDD 7.2: TitanCore satın alma teklifi
+        public bool ExitOfferPending;
+        public double NextExitThreshold;     // 0 = varsayılan 500M
+        public double ExitPrice;
+        public int BubbleWarnings;           // GDD 7.3: veri sızıntısı öncesi uyarılar
 
         // ofiste duran eşyalar (OfficeItem adları)
         public List<string> OfficeItems = new List<string>();
@@ -137,6 +144,7 @@ namespace FakeItTillYouCrash.Core
         public string InvestorCalling;       // bu hafta açılan yatırım turu
         public double Interest;              // bu haftanın kredi faizi (giderlere dahil)
         public bool CrisisStarted, CrisisEnded, FinalNotice, GameOver;
+        public bool ExitOffer;               // bu hafta TitanCore teklif verdi
         public List<string> Repossessed = new List<string>();   // haczedilen ofis eşyaları (OfficeItem adları)
         public List<string> Bought = new List<string>();        // büyüyerek alınan eşyalar
         public string OpportunityTarget;
@@ -168,6 +176,10 @@ namespace FakeItTillYouCrash.Core
                 Reputation = cfg.startingReputation,
                 FeatureCount = cfg.startingFeatures
             };
+            // GDD 7.4: roguelite avantajları
+            s.Cash += MetaProgress.StartCashBonus;
+            s.FeatureCount += MetaProgress.StartFeatureBonus;
+            s.Users += MetaProgress.StartUserBonus;
             MarketManager.Ensure(s, cfg);
             return s;
         }

@@ -253,7 +253,7 @@ namespace FakeItTillYouCrash.OS
             bool active = d.Code == GameSession.Company.IncidentCode;
             if (active)
             {
-                PixelUI.Button(_body, "BtnPatch", 4, y, 150, 20, "START PATCH (" + Mathf.RoundToInt(EconomyConfigSO.Active.patchTimeLimit) + "S)",
+                PixelUI.Button(_body, "BtnPatch", 4, y, 150, 20, "START PATCH (" + Mathf.RoundToInt(MetaProgress.PatchTime(EconomyConfigSO.Active)) + "S)",
                                StartPatch, _audio, Navigation.Mode.None);
                 L(_body, "MEMORIZE THE STEPS. THEY HIDE", 162, y + 1, Pal.Grey);
                 L(_body, "WHILE THE PATCH RUNS.", 162, y + 11, Pal.Grey);
@@ -283,7 +283,7 @@ namespace FakeItTillYouCrash.OS
             }
             _patchButtons = all.ToArray();
             _patchStep = 0;
-            _patchLeft = EconomyConfigSO.Active.patchTimeLimit;
+            _patchLeft = MetaProgress.PatchTime(EconomyConfigSO.Active);
             _view = View.Patch;
             Focus(false);
             _audio.Boot();
@@ -357,7 +357,7 @@ namespace FakeItTillYouCrash.OS
         void UpdateTimer()
         {
             if (_timer == null || _patchDef == null) return;
-            float limit = EconomyConfigSO.Active.patchTimeLimit;
+            float limit = MetaProgress.PatchTime(EconomyConfigSO.Active);
             float k = Mathf.Clamp01(_patchLeft / limit);
             _timer.rectTransform.sizeDelta = new Vector2(Mathf.Round((_w - 10) * k), 6);
             _timer.color = k > 0.5f ? (Color)Pal.Cyan : (k > 0.25f ? (Color)Pal.Amber : (Color)Pal.Red);

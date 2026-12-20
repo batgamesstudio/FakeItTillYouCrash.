@@ -200,6 +200,117 @@ namespace FakeItTillYouCrash.Core
                 s.WeeksOverLimit = 0;
                 Grow(s, rep);
             }
+
+            if (!s.GameOver) CheckEndings(s, cfg, rep);
+        }
+
+        // ------------------------------------------------------------------ GDD 7: oyun sonları
+
+        public const string EndMonopoly = "MONOPOLY", EndExit = "EXIT", EndBubble = "BUBBLE", EndBankrupt = "BANKRUPT";
+        public const float MonopolyShare = 80f;
+        public const double ExitValuation = 500000000.0;
+        public const string EndingScene = "Ending";
+
+        /// <summary>Şirket değerlemesi: son yatırım turu ya da kullanıcı başına değer (pay büyüdükçe katlanır) + kasa.</summary>
+        public static double CurrentValuation(CompanyRuntimeState s)
+        {
+            float share = MarketManager.Share(s);
+            double perUser = 500.0 * System.Math.Pow(1.0 + share / 10.0, 2.0);
+            double v = s.Users * perUser + System.Math.Max(0.0, s.Cash);
+            if (InCrisis(s)) v *= 0.7;   // krizde değerlemeler düşer
+            return System.Math.Max(v, s.Valuation);
+        }
+
+        public static double ExitThreshold(CompanyRuntimeState s)
+        {
+            return s.NextExitThreshold > 0 ? s.NextExitThreshold : ExitValuation;
+        }
+
+        /// <summary>GDD 7.3: gizli AI kodu + agresif reklam = veri sızıntısı riski (oyuncuya gösterilmez).</summary>
+        public static float BubbleRisk(CompanyRuntimeState s)
+        {
+            if (s.TechnicalDebt < 70f || s.AiUses < 5 || s.Users < 1500) return 0f;
+            bool aggressive = s.CampaignsRun >= 4 || s.Backlashes >= 2 || s.OpportunityAds >= 3;
+            if (!aggressive) return 0f;
+            return Mathf.Clamp01((s.TechnicalDebt - 70f) / 30f) * 0.15f + 0.03f;
+        }
+
+        static void CheckEndings(CompanyRuntimeState s, EconomyConfigSO cfg, WeekReport rep)
+        {
+            // 1) Pazar Tekeli (ana zafer)
+            if (MarketManager.Share(s) >= MonopolyShare)
+            {
+                Finish(s, rep, EndMonopoly);
+                return;
+            }
+
+            // 3) Teknoloji Balonu: önce söylentiler, sonra sızıntı
+            float risk = BubbleRisk(s);
+            if (risk > 0f)
+            {
+                if (s.BubbleWarnings < 2 && Random.value < 0.5f)
+                {
+                    s.BubbleWarnings++;
+                    string n = GameSession.Project != null && !string.IsNullOrEmpty(GameSession.Project.Name) ? GameSession.Project.Name.ToUpperInvariant() : "THEM";
+                    MarketingSystem.AddPost(s, "@SECURITYSAM", s.BubbleWarnings == 1
+                        ? "SOMEONE SHOULD AUDIT " + n + ". THAT CODE LOOKS MACHINE-WRITTEN. JUST SAYING."
+                        : "FOUND AN OPEN DOOR IN " + n + "'S API. REPORTED IT. NO REPLY YET.", -1);
+                }
+                else if (s.BubbleWarnings >= 1 && Random.value < risk)
+                {
+                    MarketingSystem.AddPost(s, "@TECHCRUNCHY", "MASSIVE DATA LEAK: MILLIONS OF RECORDS EXPOSED. A COURT ORDERS THE SERVICE SHUT DOWN.", -1);
+                    Finish(s, rep, EndBubble);
+                    return;
+                }
+            }
+
+            // 2) Milyar Dolarlık Çıkış: TitanCore teklif verir (oyuncu kabul ederse biter)
+            var titan = MarketManager.FindRival(s, "TITANCORE");
+            if (!s.ExitOfferPending && titan != null && MarketManager.Active(titan) && CurrentValuation(s) >= ExitThreshold(s))
+            {
+                s.ExitOfferPending = true;
+                s.ExitPrice = System.Math.Round(CurrentValuation(s) / 1000000.0) * 1000000.0;
+                rep.ExitOffer = true;
+                rep.AddNews("TITANCORE OFFERS " + TextUtil.Money(s.ExitPrice) + " TO BUY YOUR COMPANY! PRESS O TO DECIDE.", 1);
+            }
+        }
+
+        public static void Finish(CompanyRuntimeState s, WeekReport rep, string ending)
+        {
+            s.GameOver = true;
+            s.EndingId = ending;
+            s.EndingTitle = TitleFor(s, ending);
+            if (rep != null) rep.GameOver = true;
+        }
+
+        /// <summary>Oyuncu TitanCore teklifini kabul etti.</summary>
+        public static void AcceptExit(CompanyRuntimeState s)
+        {
+            s.ExitOfferPending = false;
+            s.Cash += s.ExitPrice;
+            Finish(s, null, EndExit);
+        }
+
+        /// <summary>Teklif reddedildi: bir sonraki teklif %50 daha yüksek değerlemede gelir.</summary>
+        public static void DeclineExit(CompanyRuntimeState s)
+        {
+            s.ExitOfferPending = false;
+            s.NextExitThreshold = System.Math.Max(ExitThreshold(s), s.ExitPrice) * 1.5;
+        }
+
+        /// <summary>GDD 7.1: oyun tarzına göre ünvan.</summary>
+        public static string TitleFor(CompanyRuntimeState s, string ending)
+        {
+            switch (ending)
+            {
+                case EndMonopoly:
+                    int engineer = s.ModulesShipped * 2 - s.AiUses * 3 + s.IncidentsResolved * 2;
+                    int ruthless = s.Acquisitions * 6 + s.OpportunityAds * 3 + s.CampaignsRun + s.Backlashes * 2;
+                    return engineer >= ruthless ? "PURE ENGINEERING GENIUS" : "RUTHLESS MONOPOLIST";
+                case EndExit: return "THE BILLION DOLLAR EXIT";
+                case EndBubble: return "THE BUBBLE BURST";
+                default: return "BETTER LUCK NEXT STARTUP";
+            }
         }
 
         /// <summary>Kasa rahatsa sıradaki eksik eşyayı alır (haftada en fazla bir tane).</summary>

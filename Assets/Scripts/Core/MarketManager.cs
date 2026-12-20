@@ -200,12 +200,15 @@ namespace FakeItTillYouCrash.Core
             float sumW = 0f;
             var w = new float[n];
             for (int i = 0; i < n; i++) { w[i] = CaptureWeight(s.Rivals[i]); sumW += w[i]; }
+            float pw = PlayerAttract(s);   // oyuncu da sahipsiz havuzdan ürününün çekiciliği oranında pay alır
+            sumW += pw;
             if (capture > 0 && sumW > 0f)
             {
-                int given = 0;
+                int given = Mathf.FloorToInt(capture * pw / sumW);
+                s.Users += given;
                 for (int i = 0; i < n; i++)
                 {
-                    int g = i == n - 1 ? capture - given : Mathf.FloorToInt(capture * w[i] / sumW);
+                    int g = Mathf.FloorToInt(capture * w[i] / sumW);
                     g = Mathf.Clamp(g, 0, capture - given);
                     if (!Active(s.Rivals[i])) g = 0;
                     s.Rivals[i].Users += g;

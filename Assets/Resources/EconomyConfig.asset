@@ -29,3 +29,26 @@ MonoBehaviour:
   stabilityBaseline: 80
   debtStabilityPenalty: 0.5
   stabilityRecovery: 0.15
+  incidentMaxChance: 0.5
+  incidentUserScale: 400
+  incidentChurnPct: 0.08
+  patchTimeLimit: 15
+  patchDebtRelief: 15
+  patchStabilityBonus: 5
+  marketingUsersPer1k: 70
+  backlashStabilityThreshold: 50
+  backlashRepLoss: 20
+  backlashChurnPct: 0.1
+  campaignRepGain: 2
+  marketSize: 20000
+  migrationRate: 0.1
+  rivalCaptureRate: 0.03
+  rivalChurnPct: 0.005
+  creditInterestWeekly: 0.015
+  crisisWeeklyChance: 0.03
+  crisisMinWeek: 12
+  crisisCooldownWeeks: 15
+  crisisMinWeeks: 6
+  crisisMaxWeeks: 10
+  crisisRevenueMult: 0.6
+  foreclosureGraceWeeks: 1

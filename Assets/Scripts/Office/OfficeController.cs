@@ -120,7 +120,7 @@ namespace FakeItTillYouCrash.Office
 
             _audio.Boot();
             if (playMusic) _audio.StartMusic();
-            if (GameSession.Company.GameOver) EndGame();
+            if (GameSession.Company.GameOver) Invoke("EndGame", 0.6f);
         }
 
 void OnDestroy()
@@ -310,6 +310,72 @@ void BuildHud()
                     _btnPitch.Refresh();
                 }
             }
+        }
+
+        // ---------------- GDD 7.2: TitanCore satın alma teklifi ----------------
+        PixelButton _btnExit;
+        RectTransform _exitDlg;
+
+        void UpdateExitButton()
+        {
+            var s = GameSession.Company;
+            if (_btnExit == null)
+            {
+                _btnExit = PixelUI.Button(_frame, "ExitOffer", PixelUI.RW / 2f - 110, 54, 220, 16, "TITANCORE OFFER  [O]",
+                                          OpenExitDialog, _audio, Navigation.Mode.None);
+                _btnExit.TextNormal = Pal.Green;
+                _btnExit.Refresh();
+            }
+            bool show = s.ExitOfferPending && !s.GameOver && !_os.IsVisible && !_bench.IsOpen && !_paused && !_leaving && _exitDlg == null;
+            if (_btnExit.gameObject.activeSelf != show) _btnExit.gameObject.SetActive(show);
+            if (show)
+            {
+                string lbl = "TITANCORE OFFER: " + TextUtil.Money(s.ExitPrice) + "  [O]";
+                if (_btnExit.Label.Value != lbl) _btnExit.SetLabel(lbl);
+            }
+        }
+
+        void OpenExitDialog()
+        {
+            var s = GameSession.Company;
+            if (!s.ExitOfferPending || _exitDlg != null || _leaving) return;
+            _clock.SetSpeed(GameClock.SpeedPaused);
+            _exitDlg = PixelUI.Rt("ExitDlg", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
+            PixelUI.Block("Dim", _exitDlg, 0, 0, PixelUI.RW, PixelUI.RH, new Color32(5, 7, 15, 200), true);
+            PixelUI.Block("Edge", _exitDlg, 150, 100, 340, 140, Pal.Ink);
+            PixelUI.Block("Border", _exitDlg, 151, 101, 338, 138, Pal.Red);
+            PixelUI.Block("Face", _exitDlg, 153, 103, 334, 134, Pal.Navy0);
+            PixelUI.Lbl(_exitDlg, "T", "TITANCORE WANTS TO BUY YOU", PixelUI.RW / 2f, 112, 1, Pal.Red, null, Pal.Ink, true);
+            PixelUI.Lbl(_exitDlg, "P", TextUtil.Money(s.ExitPrice), PixelUI.RW / 2f, 128, 2, Pal.Green, null, Pal.Ink, true);
+            PixelUI.Lbl(_exitDlg, "L1", "TAKE THE MONEY AND RETIRE RICH (EXIT ENDING),", PixelUI.RW / 2f, 156, 1, Pal.TextLight, null, null, true);
+            PixelUI.Lbl(_exitDlg, "L2", "OR KEEP FIGHTING FOR THE 80% MONOPOLY?", PixelUI.RW / 2f, 168, 1, Pal.TextLight, null, null, true);
+            PixelUI.Lbl(_exitDlg, "L3", "A NEW OFFER ONLY COMES AT A 50% HIGHER VALUATION.", PixelUI.RW / 2f, 184, 1, Pal.Grey, null, null, true);
+            var acc = PixelUI.Button(_exitDlg, "Accept", 186, 206, 124, 18, "SELL THE COMPANY", AcceptExit, _audio);
+            PixelUI.Button(_exitDlg, "Decline", 330, 206, 124, 18, "KEEP FIGHTING", DeclineExit, _audio);
+            PixelUI.SelectSilently(acc);
+        }
+
+        void CloseExitDialog()
+        {
+            if (_exitDlg == null) return;
+            Destroy(_exitDlg.gameObject);
+            _exitDlg = null;
+        }
+
+        void AcceptExit()
+        {
+            InvestmentAndCrisisManager.AcceptExit(GameSession.Company);
+            CloseExitDialog();
+            EndGame();
+        }
+
+        void DeclineExit()
+        {
+            InvestmentAndCrisisManager.DeclineExit(GameSession.Company);
+            GameSession.SaveCompany();
+            CloseExitDialog();
+            _audio.Back();
+            ShowToast("OFFER DECLINED. THE MONOPOLY IS STILL OUT THERE.", Pal.Amber);
         }
 
         void GoPitch()
@@ -529,6 +595,18 @@ void OnWeekAdvanced(WeekReport r)
         void EndGame()
         {
             if (_endPanel != null) return;
+            var s0 = GameSession.Company;
+            s0.GameOver = true;
+            if (string.IsNullOrEmpty(s0.EndingId)) s0.EndingId = InvestmentAndCrisisManager.EndBankrupt;
+            if (string.IsNullOrEmpty(s0.EndingTitle)) s0.EndingTitle = InvestmentAndCrisisManager.TitleFor(s0, s0.EndingId);
+            GameSession.SaveCompany();
+            // GDD 7: oyun sonu sahnesi (yoksa aşağıdaki yedek ekran)
+            if (!_leaving && SceneFader.Go(InvestmentAndCrisisManager.EndingScene))
+            {
+                _leaving = true;
+                _clock.SetSpeed(GameClock.SpeedPaused);
+                return;
+            }
             _clock.SetSpeed(GameClock.SpeedPaused);
             if (_os.IsOpen) _os.Close();
             if (_bench.IsOpen) _bench.Close();
@@ -657,6 +735,7 @@ void OnWeekAdvanced(WeekReport r)
             UpdateIncident(t);
             UpdatePitchButton(t);
             UpdateEcon(t);
+            UpdateExitButton();
             UpdatePauseSelection();
 
             if (_toastT > 0f)
@@ -792,6 +871,7 @@ void OnWeekAdvanced(WeekReport r)
             if (Input.GetKeyDown(KeyCode.Alpha3)) speedKey = GameClock.SpeedFast;
 #endif
             if (_leaving || _endPanel != null) return;
+            if (_exitDlg != null) { if (esc) DeclineExit(); return; }
             if (_os.IsOpen && !_paused && FakeItTillYouCrash.OS.OsApp.KeyboardCaptured)
             {
                 // bir uygulamanın metin alanı yazım alıyor: sadece ESC (yazımı bırak) çalışır
@@ -822,6 +902,7 @@ void OnWeekAdvanced(WeekReport r)
             if (keyW) Activate(_hsBench);
 #if ENABLE_INPUT_SYSTEM
             if (kb != null && kb.pKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) GoPitch();
+            if (kb != null && kb.oKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) OpenExitDialog();
 #endif
         }
     

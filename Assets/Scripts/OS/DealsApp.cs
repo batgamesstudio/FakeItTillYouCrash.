@@ -26,7 +26,7 @@ namespace FakeItTillYouCrash.OS
         RectTransform _c, _rows;
         ChipAudio _audio;
         int _w;
-        PText _cash;
+        PText _cash, _val;
         string _sig = "";
         string _confirmId = "";
         float _confirmT;
@@ -37,6 +37,7 @@ namespace FakeItTillYouCrash.OS
             _c = c; _w = w; _audio = audio;
             L(c, "M&A DESK", 6, 2, Pal.Amber);
             _cash = L(c, " ", 0, 2, Pal.Green);
+            _val = L(c, " ", 70, 2, Pal.Amber);
             L(c, "BUY RIVALS WITH UNDER 5% SHARE OR DEEP IN DEBT.", 6, 14, Pal.Grey);
             Line(c, 26, w);
             _rows = PixelUI.Rt("Rows", c, Vector2.zero, new Vector2(w, h));
@@ -67,6 +68,7 @@ namespace FakeItTillYouCrash.OS
             _cash.Set("CASH " + TextUtil.Money(s.Cash));
             PixelUI.Recolor(_cash, s.Cash < 0 ? Pal.Red : Pal.Green);
             _cash.Move(_w - 6 - _cash.Width, 2);
+            _val.Set("VALUATION " + TextUtil.Money(InvestmentAndCrisisManager.CurrentValuation(s)));
 
             var sb = new System.Text.StringBuilder(_confirmId);
             foreach (var r in s.Rivals)
