@@ -22,6 +22,8 @@ namespace FakeItTillYouCrash.OS
         const int LeftW = 210, RightX = 224;
 
         int _budget = 1, _plat = 0, _aud = 0;
+        bool _opp;                 // GDD 5: Fırsat Reklamı seçili mi
+        string _oppTarget = "";    // çökün rakibin kimliği
 
         RectTransform _c, _left, _right;
         ChipAudio _audio;
@@ -74,6 +76,17 @@ namespace FakeItTillYouCrash.OS
             if (s.CampaignActive) { BuildRunning(s); return; }
 
             L(_left, "NEW CAMPAIGN", 4, 2, Pal.Amber);
+            var crisis = MarketManager.RivalInCrisis(s);
+            _oppTarget = crisis != null ? crisis.Id : "";
+            if (crisis == null) _opp = false;
+            else
+            {
+                var ob = PixelUI.Button(_left, "Opp", 100, 0, LeftW - 100, 14, _opp ? "OPPORTUNITY: ON" : "OPPORTUNITY AD!",
+                                        () => { _opp = !_opp; RebuildLeft(); }, _audio, Navigation.Mode.None);
+                if (_opp) { ob.TextNormal = Pal.Cyan; ob.SpNormal = ob.SpHover; }
+                else ob.TextNormal = Pal.Amber;
+                ob.Refresh();
+            }
 
             L(_left, "BUDGET", 4, 16, Pal.Grey);
             for (int i = 0; i < MarketingSystem.Budgets.Length; i++)
@@ -100,7 +113,7 @@ namespace FakeItTillYouCrash.OS
             _estUsers = L(_left, " ", 4, 161, Pal.TextLight);
             _fit = L(_left, " ", 4, 173, Pal.TextLight);
             _risk = L(_left, " ", 4, 185, Pal.TextLight);
-            _btnLaunch = PixelUI.Button(_left, "Launch", 4, 201, LeftW - 4, 20, "LAUNCH  -" + TextUtil.Money(MarketingSystem.Budgets[_budget]),
+            _btnLaunch = PixelUI.Button(_left, "Launch", 4, 201, LeftW - 4, 20, "LAUNCH  -" + TextUtil.Money(MarketingSystem.Cost(_budget, _opp)) + (_opp ? "  (50% OFF)" : ""),
                                         Launch, _audio, Navigation.Mode.None);
             _note = L(_left, " ", 4, 226, Pal.Grey);
             RefreshForecast();
@@ -119,10 +132,15 @@ namespace FakeItTillYouCrash.OS
             L(_left, "BUDGET    " + MarketingSystem.BudgetLabels[b], 4, 22, Pal.TextLight);
             L(_left, "PLATFORM  " + MarketingSystem.Platforms[Mathf.Clamp(s.CampaignPlatform, 0, 2)], 4, 34, Pal.TextLight);
             L(_left, "AUDIENCE  " + MarketingSystem.Audiences[Mathf.Clamp(s.CampaignAudience, 0, 3)], 4, 46, Pal.TextLight);
-            PixelUI.Block("Line", _left, 4, 64, LeftW - 4, 1, Pal.Dim);
-            L(_left, "RESULTS ARRIVE AT THE", 4, 72, Pal.Grey);
-            L(_left, "END OF THIS WEEK.", 4, 84, Pal.Grey);
-            _note = L(_left, " ", 4, 104, Pal.Amber);
+            if (!string.IsNullOrEmpty(s.CampaignTarget))
+            {
+                var tso = RivalCompanySO.Find(s.CampaignTarget);
+                L(_left, "TARGET    " + (tso != null ? tso.displayName : s.CampaignTarget), 4, 58, Pal.Amber);
+            }
+            PixelUI.Block("Line", _left, 4, 72, LeftW - 4, 1, Pal.Dim);
+            L(_left, "RESULTS ARRIVE AT THE", 4, 80, Pal.Grey);
+            L(_left, "END OF THIS WEEK.", 4, 92, Pal.Grey);
+            _note = L(_left, " ", 4, 112, Pal.Amber);
             RefreshRunning();
         }
 
@@ -141,10 +159,12 @@ namespace FakeItTillYouCrash.OS
             var s = GameSession.Company;
             var cfg = EconomyConfigSO.Active;
             var p = GameSession.Project;
-            int est = MarketingSystem.ForecastUsers(s, cfg, p, _budget, _plat, _aud);
+            var target = _opp ? MarketManager.FindRival(s, _oppTarget) : null;
+            int est = target != null ? MarketingSystem.ForecastSteal(s, cfg, p, _budget, _plat, _aud, target)
+                                     : MarketingSystem.ForecastUsers(s, cfg, p, _budget, _plat, _aud);
             float fit = MarketingSystem.Fit(p.Sector, _plat, _aud);
             float risk = MarketingSystem.BacklashChance(s, cfg, _budget, _plat);
-            _estUsers.Set("EST. NEW USERS  ~" + est);
+            _estUsers.Set((target != null ? "EST. STOLEN     ~" : "EST. NEW USERS  ~") + est);
             string fl = MarketingSystem.FitLabel(fit);
             PixelUI.Recolor(_fit, fl == "GREAT" || fl == "GOOD" ? Pal.Green : (fl == "OK" ? Pal.Amber : Pal.Red));
             _fit.Set("AUDIENCE FIT    " + fl);
@@ -152,17 +172,38 @@ namespace FakeItTillYouCrash.OS
             PixelUI.Recolor(_risk, rl == "NONE" ? Pal.Green : (rl == "LOW" ? Pal.Amber : Pal.Red));
             _risk.Set("BACKLASH RISK   " + rl);
 
-            bool can = MarketingSystem.CanLaunch(s, _budget);
+            bool can = MarketingSystem.CanLaunch(s, _budget, _opp);
             if (_btnLaunch != null) { _btnLaunch.interactable = can; _btnLaunch.Refresh(); }
-            PixelUI.Recolor(_note, can ? Pal.Grey : Pal.Red);
-            _note.Set(can ? "PAID NOW. RESULTS AT WEEK END." : "NOT ENOUGH CASH OR CREDIT.");
+            var crisis = MarketManager.RivalInCrisis(s);
+            if (!can) { PixelUI.Recolor(_note, Pal.Red); _note.Set("NOT ENOUGH CASH OR CREDIT."); }
+            else if (crisis != null && !_opp)
+            {
+                var cso = RivalCompanySO.Find(crisis.Id);
+                PixelUI.Recolor(_note, Pal.Amber);
+                _note.Set((cso != null ? cso.displayName : crisis.Id) + " IS DOWN! TRY IT.");
+            }
+            else if (target != null) { PixelUI.Recolor(_note, Pal.Amber); _note.Set("STEALS THEIR USERS. HALF PRICE."); }
+            else { PixelUI.Recolor(_note, Pal.Grey); _note.Set("PAID NOW. RESULTS AT WEEK END."); }
         }
 
         void Launch()
         {
             var s = GameSession.Company;
-            if (!MarketingSystem.CanLaunch(s, _budget)) { _audio.Error(); return; }
-            MarketingSystem.Launch(s, GameSession.Project, _budget, _plat, _aud);
+            var crisis = MarketManager.RivalInCrisis(s);
+            bool opp = _opp && crisis != null && crisis.Id == _oppTarget;
+            if (!MarketingSystem.CanLaunch(s, _budget, opp)) { _audio.Error(); return; }
+            MarketingSystem.Launch(s, GameSession.Project, _budget, _plat, _aud, opp ? _oppTarget : null);
+            if (opp)
+            {
+                var cso = RivalCompanySO.Find(_oppTarget);
+                GameSession.SaveCompany();
+                _audio.Boot();
+                _opp = false;
+                if (Toast != null) Toast("OPPORTUNITY AD LIVE! STEALING " + (cso != null ? cso.displayName : _oppTarget) + " USERS.", Pal.Amber);
+                RebuildLeft();
+                RebuildFeed();
+                return;
+            }
             GameSession.SaveCompany();
             _audio.Boot();
             if (Toast != null) Toast("CAMPAIGN LIVE ON " + MarketingSystem.Platforms[_plat] + ". RESULTS AT WEEK END.", Pal.Magenta);
@@ -219,7 +260,9 @@ namespace FakeItTillYouCrash.OS
             if (t < _next) return;
             _next = t + 0.4f;
             var s = GameSession.Company;
-            if (s.CampaignActive != _wasActive) RebuildLeft();
+            var cr = MarketManager.RivalInCrisis(s);
+            string crId = cr != null ? cr.Id : "";
+            if (s.CampaignActive != _wasActive || (!s.CampaignActive && crId != _oppTarget)) RebuildLeft();
             else if (s.CampaignActive) RefreshRunning();
             else RefreshForecast();
             if (FeedSignature(s) != _feedSig) RebuildFeed();

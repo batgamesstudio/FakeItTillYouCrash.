@@ -27,6 +27,15 @@ MonoBehaviour:
   weeksPerFeature: 5
   shipStabilityHit: 3
   stabilityTarget: 72
+  startCash: 12000
+  revenuePerUser: 1.2
+  weeklyCosts: 2200
+  costPer1kUsers: 80
+  adSpend: 0
+  debtLimit: 8000
+  immuneToBankruptcy: 0
+  crisisChance: 0.04
+  acquisitionDebt: 0
   shipPosts:
   - HACKED ALL WEEKEND. VERSION {V} IS LIVE. NO SLEEP, ONLY SHIP.
   - NEW FEATURE OUT! BUILT IN A GARAGE, TESTED IN PRODUCTION.

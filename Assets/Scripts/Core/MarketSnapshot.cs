@@ -12,5 +12,7 @@ namespace FakeItTillYouCrash.Core
         public int FlowToPlayer;     // son hafta bu şirketten oyuncuya geçen net kullanıcı
         public Color32 Color;
         public bool IsPlayer, IsUnclaimed;
+        public bool Inactive;        // iflas etti / satın alındı
+        public bool Alert;           // çöküşte ya da iflas eşiğinde
     }
 }

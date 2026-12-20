@@ -27,6 +27,15 @@ MonoBehaviour:
   weeksPerFeature: 3
   shipStabilityHit: 8
   stabilityTarget: 50
+  startCash: 60000
+  revenuePerUser: 1.2
+  weeklyCosts: 2500
+  costPer1kUsers: 80
+  adSpend: 2000
+  debtLimit: 30000
+  immuneToBankruptcy: 0
+  crisisChance: 0.12
+  acquisitionDebt: 20
   shipPosts:
   - VERSION {V} WRITTEN 100% BY AI. REVOLUTIONARY. DISRUPTIVE. SYNERGY.
   - ANOTHER AI-POWERED FEATURE JUST DROPPED. DO NOT ASK WHAT IT DOES.

@@ -150,7 +150,8 @@ namespace FakeItTillYouCrash.OS
                 var e = list[i];
                 _sq[i].color = e.Color;
                 _name[i].Set(e.Name);
-                PixelUI.Recolor(_name[i], e.IsPlayer ? Pal.Cyan : (e.IsUnclaimed ? Pal.Grey : Pal.TextLight));
+                PixelUI.Recolor(_name[i], e.IsPlayer ? Pal.Cyan : (e.IsUnclaimed || e.Inactive ? Pal.Grey : Pal.TextLight));
+                if (e.Inactive) _sq[i].color = Pal.Dim;
                 SetR(_share[i], e.Share.ToString("0.0", TextUtil.En) + "%", ColShare, y, e.IsPlayer ? Pal.Cyan : Pal.White);
 
                 if (e.IsUnclaimed || s.Week <= 1) SetR(_week[i], "-", ColWeek, y, Pal.Dim);
@@ -159,6 +160,7 @@ namespace FakeItTillYouCrash.OS
                           ColWeek, y, e.ShareDelta > 0 ? Pal.Green : Pal.Red);
 
                 if (e.IsUnclaimed) SetR(_score[i], " ", ColScore, y, Pal.Dim);
+                else if (e.Inactive) SetR(_score[i], "-", ColScore, y, Pal.Dim);
                 else SetR(_score[i], Mathf.RoundToInt(e.Score).ToString(), ColScore, y, e.IsPlayer ? Pal.Cyan : Pal.White);
 
                 if (e.IsUnclaimed || e.IsPlayer || s.Week <= 1) SetR(_vs[i], e.IsUnclaimed ? " " : "-", ColVs, y, Pal.Dim);
@@ -167,7 +169,7 @@ namespace FakeItTillYouCrash.OS
                           e.FlowToPlayer > 0 ? Pal.Green : Pal.Red);
 
                 _trait[i].Set(string.IsNullOrEmpty(e.Trait) ? " " : e.Trait);
-                PixelUI.Recolor(_trait[i], e.IsPlayer && s.HasIncident ? Pal.Red : Pal.Grey);
+                PixelUI.Recolor(_trait[i], (e.IsPlayer && s.HasIncident) || e.Alert ? Pal.Red : (e.Inactive ? Pal.Dim : Pal.Grey));
             }
 
             RefreshHistory(s);
@@ -175,7 +177,7 @@ namespace FakeItTillYouCrash.OS
             // ürün puanı paneli
             _scoreLine.Set(s.FeatureCount + " X " + Mathf.RoundToInt(s.Stability) + "% = " + Mathf.RoundToInt(s.ProductScore));
             int rank = MarketManager.PlayerRank(s);
-            _rank.Set("RANK " + rank + " OF " + (s.Rivals.Count + 1));
+            _rank.Set("RANK " + rank + " OF " + MarketManager.ActiveCompanies(s));
             PixelUI.Recolor(_rank, rank == 1 ? Pal.Green : Pal.White);
             var target = MarketManager.NextTarget(s);
             if (target == null)

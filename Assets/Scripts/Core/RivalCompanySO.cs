@@ -35,6 +35,25 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("Kararlılığın zamanla döndüğü değer.")]
         [Range(0, 100)] public float stabilityTarget = 75f;
 
+        [Header("Money (GDD 5)")]
+        public double startCash = 50000;
+        [Tooltip("Kullanıcı başına haftalık gelir ($).")]
+        public float revenuePerUser = 1.2f;
+        public float weeklyCosts = 2500f;
+        public float costPer1kUsers = 80f;
+        [Tooltip("Haftalık reklam harcaması: sahipsiz havuzdan daha çok kullanıcı kapar.")]
+        public float adSpend = 0f;
+        [Tooltip("Kasa bu kadar eksiye düşerse iflas eşiğine girer.")]
+        public float debtLimit = 20000f;
+        [Tooltip("TitanCore: iflas etmez, satın alınamaz.")]
+        public bool immuneToBankruptcy;
+
+        [Header("Crises (GDD 5)")]
+        [Tooltip("Kararlılık 50 iken haftalık sunucu çöküşü olasılığı (AI kodu çoksa yüksek).")]
+        [Range(0, 1)] public float crisisChance = 0.03f;
+        [Tooltip("Oyuncu bu şirketi satın alırsa gizli teknik borca eklenen miktar.")]
+        public float acquisitionDebt = 0f;
+
         [Header("Feed")]
         [Tooltip("Yeni sürüm çıkardığında atılan gönderiler. {V} = özellik sayısı.")]
         public string[] shipPosts = new string[0];
@@ -64,6 +83,23 @@ namespace FakeItTillYouCrash.Core
         }
 
         public static List<RivalCompanySO> Defaults()
+        {
+            var list = Profiles();
+            Money(list[0], 12000, 2200, 0, 8000, 0.04f, 0f, false);        // GarageLabs: nakdi zayıf
+            Money(list[1], 60000, 2500, 2000, 30000, 0.12f, 20f, false);   // HypeAI: AI kodu, sık çöker
+            Money(list[2], 400000, 3500, 500, 200000, 0.02f, 5f, false);   // LegacyTech: zengin, hantal
+            Money(list[3], 2000000, 5000, 3000, 1000000, 0.015f, 0f, true); // TitanCore: yıkılmaz
+            return list;
+        }
+
+        static void Money(RivalCompanySO r, double cash, float costs, float ad, float debt, float crisis, float acqDebt, bool immune)
+        {
+            r.startCash = cash; r.weeklyCosts = costs; r.adSpend = ad; r.debtLimit = debt;
+            r.crisisChance = crisis; r.acquisitionDebt = acqDebt; r.immuneToBankruptcy = immune;
+            r.revenuePerUser = 1.2f; r.costPer1kUsers = 80f;
+        }
+
+        static List<RivalCompanySO> Profiles()
         {
             return new List<RivalCompanySO>
             {

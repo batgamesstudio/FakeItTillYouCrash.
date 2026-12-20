@@ -27,6 +27,15 @@ MonoBehaviour:
   weeksPerFeature: 7
   shipStabilityHit: 3
   stabilityTarget: 85
+  startCash: 2000000
+  revenuePerUser: 1.2
+  weeklyCosts: 5000
+  costPer1kUsers: 80
+  adSpend: 3000
+  debtLimit: 1000000
+  immuneToBankruptcy: 1
+  crisisChance: 0.015
+  acquisitionDebt: 0
   shipPosts:
   - TITANCORE {V}.0 - THE ONLY PLATFORM YOU WILL EVER NEED.
   - ANOTHER RECORD QUARTER. ANOTHER FEATURE. YOU ARE WELCOME.

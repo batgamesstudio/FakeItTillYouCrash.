@@ -56,6 +56,8 @@ namespace FakeItTillYouCrash.Core
         public List<RivalState> Rivals = new List<RivalState>();
         public List<float> ShareHistory = new List<float>();   // haftalık pay, en fazla 26
         public float PeakShare;                      // ulaşılan en yüksek pay (eşik bildirimleri için)
+        public string CampaignTarget = "";           // Fırsat Reklamı hedefi (rakip kimliği), boş = normal kampanya
+        public int Acquisitions, RivalCrashesSeen, OpportunityAds;
 
         // ofiste duran eşyalar (OfficeItem adları)
         public List<string> OfficeItems = new List<string>();
@@ -88,6 +90,16 @@ namespace FakeItTillYouCrash.Core
         public int LastUserDelta;     // son hafta toplam kullanıcı değişimi
         public bool PlayerAhead;      // oyuncunun puanı bu rakibi geçti mi
         public bool EverOvertaken;    // oyuncu bu rakibi en az bir kez geçti mi
+
+        // GDD 5: kriz fırsatçılığı + M&A
+        public double Cash;           // rakibin kasası (borç sınırını aşarsa iflas eşiği)
+        public int CrisisWeeks;       // >0: sunucular çökmüş (Fırsat Reklamı açık)
+        public int Crises;            // toplam çöküş sayısı
+        public int DistressWeeks;     // kaç haftadır iflas eşiğinde
+        public int Status;            // StatusActive / Bankrupt / Player / Titan
+        public int PendingFlow;       // bu hafta Fırsat Reklamıyla oyuncuya geçen kullanıcı
+
+        public const int StatusActive = 0, StatusBankrupt = 1, StatusPlayer = 2, StatusTitan = 3;
     }
 
     /// <summary>Bir haftanın sonunda üretilen özet.</summary>
@@ -106,6 +118,17 @@ namespace FakeItTillYouCrash.Core
         public int MigrationNet;             // rakiplerle net kullanıcı alışverişi
         public int ShareMilestone;           // bu hafta ilk kez geçilen eşik (%), yoksa 0
         public string Overtook;              // bu hafta puanca geçilen rakip, yoksa null
+        public bool OpportunityRan;
+        public string OpportunityTarget;
+        // pazar haberleri (ofiste sırayla bildirim): Mood 1 oyuncu için iyi, -1 kötü, 0 nötr
+        public List<string> News = new List<string>();
+        public List<int> NewsMood = new List<int>();
+
+        public void AddNews(string text, int mood)
+        {
+            News.Add(text);
+            NewsMood.Add(mood);
+        }
         public double Net { get { return Revenue - Expenses; } }
     }
 

@@ -71,6 +71,8 @@ namespace FakeItTillYouCrash.Office
 
         // ---- arayüz
         PText _toast; float _toastT;
+        readonly System.Collections.Generic.Queue<string> _newsQ = new System.Collections.Generic.Queue<string>();
+        readonly System.Collections.Generic.Queue<Color32> _newsC = new System.Collections.Generic.Queue<Color32>();
         GameObject _pauseRoot;
         PixelButton _btnResume;
         GameObject _lastPauseSel;
@@ -412,6 +414,19 @@ void OnItemChanged(OfficeItem item, bool present)
 
 void OnWeekAdvanced(WeekReport r)
         {
+            // pazar haberleri (rakip çöküşü, iflas, satın alma) ana bildirimden sonra sırayla gösterilir
+            if (r.News != null)
+                for (int i = 0; i < r.News.Count && _newsQ.Count < 4; i++)
+                {
+                    _newsQ.Enqueue(r.News[i]);
+                    int mood = i < r.NewsMood.Count ? r.NewsMood[i] : 0;
+                    _newsC.Enqueue(mood > 0 ? Pal.Amber : (mood < 0 ? Pal.Red : Pal.TextLight));
+                }
+            WeekToast(r);
+        }
+
+        void WeekToast(WeekReport r)
+        {
             if (!string.IsNullOrEmpty(r.NewIncident))
             {
                 var inc = IncidentSystem.Find(r.NewIncident);
@@ -435,6 +450,12 @@ void OnWeekAdvanced(WeekReport r)
             if (!string.IsNullOrEmpty(r.Overtook))
             {
                 ShowToast("YOUR PRODUCT NOW BEATS " + r.Overtook + ". THEIR USERS ARE SWITCHING!", Pal.Green);
+                _audio.Boot();
+                return;
+            }
+            if (r.OpportunityRan)
+            {
+                ShowToast("OPPORTUNITY AD: STOLE " + r.CampaignUsers + " USERS FROM " + r.OpportunityTarget + "!", Pal.Amber);
                 _audio.Boot();
                 return;
             }
@@ -509,6 +530,11 @@ void OnWeekAdvanced(WeekReport r)
                 _toastT -= dt;
                 _toast.Img.color = new Color(1, 1, 1, Mathf.Clamp01(_toastT / 0.6f));
                 if (_toastT <= 0f) _toast.Img.enabled = false;
+            }
+            else if (_newsQ.Count > 0)
+            {
+                ShowToast(_newsQ.Dequeue(), _newsC.Dequeue());
+                _audio.Hover();
             }
         }
 

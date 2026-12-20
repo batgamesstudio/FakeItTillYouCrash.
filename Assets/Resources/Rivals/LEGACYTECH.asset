@@ -27,6 +27,15 @@ MonoBehaviour:
   weeksPerFeature: 9
   shipStabilityHit: 2
   stabilityTarget: 90
+  startCash: 400000
+  revenuePerUser: 1.2
+  weeklyCosts: 3500
+  costPer1kUsers: 80
+  adSpend: 500
+  debtLimit: 200000
+  immuneToBankruptcy: 0
+  crisisChance: 0.02
+  acquisitionDebt: 5
   shipPosts:
   - AFTER 3 YEARS OF MEETINGS, VERSION {V} IS FINALLY HERE.
   - NEW FEATURE RELEASED. PLEASE FAX US YOUR FEEDBACK.

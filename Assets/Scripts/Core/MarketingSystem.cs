@@ -84,12 +84,39 @@ namespace FakeItTillYouCrash.Core
 
         public static bool CanLaunch(CompanyRuntimeState s, int b)
         {
-            return !s.CampaignActive && s.Spendable >= Budgets[b];
+            return CanLaunch(s, b, false);
+        }
+
+        /// <summary>GDD 5: Fırsat Reklamı (çökün rakibi hedefler) yarı fiyatına.</summary>
+        public static int Cost(int b, bool opportunity)
+        {
+            return opportunity ? Budgets[b] / 2 : Budgets[b];
+        }
+
+        public static bool CanLaunch(CompanyRuntimeState s, int b, bool opportunity)
+        {
+            return !s.CampaignActive && s.Spendable >= Cost(b, opportunity);
+        }
+
+        /// <summary>Fırsat Reklamı tahmini: normal tahminin 1.3 katı, rakibin kullanıcılarının %30'u ile sınırlı.</summary>
+        public static int ForecastSteal(CompanyRuntimeState s, EconomyConfigSO cfg, ProjectProfile p, int b, int plat, int aud, RivalState target)
+        {
+            if (target == null) return 0;
+            int est = Mathf.RoundToInt(ForecastUsers(s, cfg, p, b, plat, aud) * 1.3f);
+            return Mathf.Min(est, Mathf.RoundToInt(target.Users * 0.3f));
         }
 
         public static void Launch(CompanyRuntimeState s, ProjectProfile p, int b, int plat, int aud)
         {
-            s.Cash -= Budgets[b];
+            Launch(s, p, b, plat, aud, null);
+        }
+
+        public static void Launch(CompanyRuntimeState s, ProjectProfile p, int b, int plat, int aud, string targetId)
+        {
+            bool opp = !string.IsNullOrEmpty(targetId);
+            s.Cash -= Cost(b, opp);
+            s.CampaignTarget = opp ? targetId : "";
+            if (opp) s.OpportunityAds++;
             s.CampaignActive = true;
             s.CampaignBudget = b;
             s.CampaignPlatform = plat;
@@ -109,7 +136,8 @@ namespace FakeItTillYouCrash.Core
                 int b = Mathf.Clamp(s.CampaignBudget, 0, Budgets.Length - 1);
                 int plat = Mathf.Clamp(s.CampaignPlatform, 0, Platforms.Length - 1);
                 int aud = Mathf.Clamp(s.CampaignAudience, 0, Audiences.Length - 1);
-                int users = Mathf.RoundToInt(ForecastUsers(s, cfg, p, b, plat, aud) * Random.Range(0.8f, 1.2f));
+                bool opp = !string.IsNullOrEmpty(s.CampaignTarget);
+                int users = Mathf.RoundToInt(ForecastUsers(s, cfg, p, b, plat, aud) * Random.Range(0.8f, 1.2f) * (opp ? 1.3f : 1f));
                 bool backlash = Random.value < BacklashChance(s, cfg, b, plat);
                 if (backlash)
                 {
@@ -127,7 +155,16 @@ namespace FakeItTillYouCrash.Core
                     s.Reputation = Mathf.Min(100f, s.Reputation + cfg.campaignRepGain);
                     for (int i = 0; i < 2; i++) AddPost(s, RandomAuthor(), Fill(Pick(Happy), p, s), 1);
                 }
-                s.Users += users;
+                if (opp)
+                {
+                    // GDD 5: çökün rakibin kullanıcıları doğrudan oyuncuya geçer
+                    users = MarketManager.StealUsers(s, s.CampaignTarget, users);
+                    r.OpportunityRan = true;
+                    var so = RivalCompanySO.Find(s.CampaignTarget);
+                    r.OpportunityTarget = so != null ? so.displayName : s.CampaignTarget;
+                    s.CampaignTarget = "";
+                }
+                else s.Users += users;
                 r.CampaignUsers = users;
                 r.CampaignRan = true;
                 s.CampaignActive = false;
@@ -215,7 +252,7 @@ namespace FakeItTillYouCrash.Core
         }
 
         static string Pick(string[] arr) { return arr[Random.Range(0, arr.Length)]; }
-        static string RandomAuthor() { return Pick(Authors); }
+        public static string RandomAuthor() { return Pick(Authors); }
 
         static string Name(ProjectProfile p)
         {
