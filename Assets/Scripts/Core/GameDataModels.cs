@@ -59,6 +59,12 @@ namespace FakeItTillYouCrash.Core
         public string CampaignTarget = "";           // Fırsat Reklamı hedefi (rakip kimliği), boş = normal kampanya
         public int Acquisitions, RivalCrashesSeen, OpportunityAds;
 
+        // GDD 6.1: yatırım turları (kanıt kartı düellosu)
+        public int PendingRound;             // 0 = yok, 1.. = bekleyen tur
+        public int RoundsDone, RoundsWon;
+        public double Valuation;             // son kazanılan turun değerlemesi
+        public double FundingRaised;
+
         // ofiste duran eşyalar (OfficeItem adları)
         public List<string> OfficeItems = new List<string>();
 
@@ -119,6 +125,7 @@ namespace FakeItTillYouCrash.Core
         public int ShareMilestone;           // bu hafta ilk kez geçilen eşik (%), yoksa 0
         public string Overtook;              // bu hafta puanca geçilen rakip, yoksa null
         public bool OpportunityRan;
+        public string InvestorCalling;       // bu hafta açılan yatırım turu
         public string OpportunityTarget;
         // pazar haberleri (ofiste sırayla bildirim): Mood 1 oyuncu için iyi, -1 kötü, 0 nötr
         public List<string> News = new List<string>();
@@ -182,6 +189,8 @@ namespace FakeItTillYouCrash.Core
             MarketingSystem.ResolveWeek(s, cfg, GameSession.Project, r);
             // pazar havuzu: rakipler + haftalık göç
             MarketManager.ResolveWeek(s, cfg, GameSession.Project, r, before);
+            // pazar payı eşiği geçildiyse yatırımcı kapıyı çalar
+            InvestmentAndCrisisManager.CheckRounds(s, r);
             r.UserDelta = s.Users - before;
 
             // kararlılık, gizli teknik borcun belirlediği hedefe doğru kayar

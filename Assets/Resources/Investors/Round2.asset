@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9406e171c41eec429b196b81714e385, type: 3}
+  m_Name: Round2
+  m_EditorClassIdentifier: Assembly-CSharp::FakeItTillYouCrash.Core.InvestorRoundSO
+  order: 2
+  roundName: SERIES A
+  investorName: VICTORIA VENTURES
+  shareThreshold: 20
+  fund: 300000
+  valuationMultiple: 8
+  categoryWeights:
+  - 1
+  - 2
+  - 3
+  - 2
+  rivalId: HYPEAI
+  intro: HYPE IS CHEAP. I WANT A PRODUCT THAT DOES NOT FALL OVER.

@@ -109,6 +109,7 @@ namespace FakeItTillYouCrash.Office
             _bench.Build(_frame, _audio, new RectInt(474, 232, 40, 14), ShowToast);
             BuildHud();
             BuildToast();
+            BuildPitchButton();
             BuildPauseMenu();
             BuildOverlays();
 
@@ -272,6 +273,51 @@ void BuildHud()
 
 
 
+        PixelButton _btnPitch;
+
+        /// <summary>GDD 6.1: bekleyen yatırım turu varsa üstte çıkan buton.</summary>
+        void BuildPitchButton()
+        {
+            _btnPitch = PixelUI.Button(_frame, "Pitch", PixelUI.RW / 2f - 100, 36, 200, 16, "INVESTORS WAITING!  [P]",
+                                       GoPitch, _audio, Navigation.Mode.None);
+            _btnPitch.TextNormal = Pal.Amber;
+            _btnPitch.Refresh();
+            _btnPitch.gameObject.SetActive(false);
+        }
+
+        void UpdatePitchButton(float t)
+        {
+            if (_btnPitch == null) return;
+            bool show = GameSession.Company.PendingRound > 0 && !_os.IsVisible && !_bench.IsOpen && !_paused && !_leaving;
+            if (_btnPitch.gameObject.activeSelf != show) _btnPitch.gameObject.SetActive(show);
+            if (show)
+            {
+                var round = InvestmentAndCrisisManager.PendingRound(GameSession.Company);
+                string lbl = (round != null ? round.roundName : "INVESTORS") + " WAITING!  [P]";
+                if (_btnPitch.Label.Value != lbl) _btnPitch.SetLabel(lbl);
+                Color32 want = Mathf.Repeat(t, 1f) < 0.6f ? Pal.Amber : Pal.White;
+                if (_btnPitch.TextNormal.r != want.r || _btnPitch.TextNormal.b != want.b)
+                {
+                    _btnPitch.TextNormal = want;
+                    _btnPitch.Refresh();
+                }
+            }
+        }
+
+        void GoPitch()
+        {
+            if (_leaving || GameSession.Company.PendingRound <= 0) return;
+            GameSession.SaveCompany();
+            Time.timeScale = 1f;
+            if (!SceneFader.Go(InvestmentAndCrisisManager.PitchScene))
+            {
+                ShowToast("SCENE NOT FOUND: " + InvestmentAndCrisisManager.PitchScene, Pal.Red);
+                _audio.Error();
+                return;
+            }
+            _leaving = true;
+        }
+
         void BuildToast()
         {
             _toast = PixelUI.Lbl(_frame, "Toast", " ", PixelUI.RW / 2f, 326, 1, Pal.Amber, Pal.Ink, null, true);
@@ -427,6 +473,12 @@ void OnWeekAdvanced(WeekReport r)
 
         void WeekToast(WeekReport r)
         {
+            if (!string.IsNullOrEmpty(r.InvestorCalling) && string.IsNullOrEmpty(r.NewIncident))
+            {
+                ShowToast("INVESTORS ARE CALLING! " + r.InvestorCalling + " IS OPEN. PRESS P TO PITCH.", Pal.Amber);
+                _audio.Boot();
+                return;
+            }
             if (!string.IsNullOrEmpty(r.NewIncident))
             {
                 var inc = IncidentSystem.Find(r.NewIncident);
@@ -523,6 +575,7 @@ void OnWeekAdvanced(WeekReport r)
             UpdateBlinkers(t);
             UpdateHotspots(t);
             UpdateIncident(t);
+            UpdatePitchButton(t);
             UpdatePauseSelection();
 
             if (_toastT > 0f)
@@ -686,6 +739,9 @@ void OnWeekAdvanced(WeekReport r)
             if (speedKey >= 0) _clock.SetSpeed(speedKey);
             if (keyC) Activate(_hsComputer);
             if (keyW) Activate(_hsBench);
+#if ENABLE_INPUT_SYSTEM
+            if (kb != null && kb.pKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) GoPitch();
+#endif
         }
     
 
