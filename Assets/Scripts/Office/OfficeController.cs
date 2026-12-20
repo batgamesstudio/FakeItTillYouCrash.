@@ -519,7 +519,8 @@ void OnItemChanged(OfficeItem item, bool present)
                 try { items.Add((OfficeItem)Enum.Parse(typeof(OfficeItem), n)); }
                 catch (ArgumentException) { }
             }
-            if (items.Count == 0) items.AddRange(OfficeVisualController.StartingItems);
+            // boş liste yalnızca yeni (eski sürüm) kayıtlarda başlangıç donanımı demektir; haciz sonrası boşluk korunur
+            if (items.Count == 0 && !s.GameOver && s.ForeclosureLevel == 0) items.AddRange(OfficeVisualController.StartingItems);
             _office.ApplyItems(items);
             SaveOfficeItems();
         }
