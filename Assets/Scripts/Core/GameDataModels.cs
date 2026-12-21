@@ -46,6 +46,10 @@ namespace FakeItTillYouCrash.Core
         public bool CampaignActive;
         public int CampaignBudget, CampaignPlatform, CampaignAudience;
         public int CampaignsRun, Backlashes;
+
+        // ekip (TeamSystem)
+        public int Engineers, Marketers, SecurityStaff, Hires, TeamFeatures;
+        public float TeamProgress;
         public List<FeedPost> Feed = new List<FeedPost>();
 
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
@@ -138,6 +142,7 @@ namespace FakeItTillYouCrash.Core
         public float Downtime;               // haftanın kapalı geçen kısmı
         public string NewIncident;           // bu hafta sonunda yeni kritik hata çıktıysa kodu
         public bool CampaignRan, Backlash;
+        public bool TeamFeature;
         public int CampaignUsers, BacklashLostUsers;
         public float ShareBefore, ShareAfter;
         public int MigrationNet;             // rakiplerle net kullanıcı alışverişi
@@ -196,7 +201,7 @@ namespace FakeItTillYouCrash.Core
 
         public static float WeeklyExpenses(CompanyRuntimeState s, EconomyConfigSO cfg)
         {
-            return cfg.baseWeeklyCosts + s.Users / 1000f * cfg.serverCostPer1000Users;
+            return cfg.baseWeeklyCosts + s.Users / 1000f * cfg.serverCostPer1000Users + (float)TeamSystem.WeeklySalaries(s);
         }
 
         public static WeekReport AdvanceWeek(CompanyRuntimeState s, EconomyConfigSO cfg)
@@ -223,6 +228,8 @@ namespace FakeItTillYouCrash.Core
             r.LostUsers = Mathf.RoundToInt(s.Users * cfg.churnPct * (1f - stab01) * 2f + s.Users * cfg.incidentChurnPct * down);
             int before = s.Users;
             s.Users = Mathf.Max(0, s.Users + r.NewUsers - r.LostUsers);
+            // ekip: mühendis / pazarlamacı / güvenlik etkileri
+            TeamSystem.ResolveWeek(s, cfg, r);
             // sosyal medya kampanyası + haftalık akış gönderileri
             MarketingSystem.ResolveWeek(s, cfg, GameSession.Project, r);
             // pazar havuzu: rakipler + haftalık göç

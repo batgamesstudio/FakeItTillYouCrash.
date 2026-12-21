@@ -100,6 +100,7 @@ namespace FakeItTillYouCrash.Office
             PixelUI.MakeCanvas(transform, "OfficeCanvas", out _frame);
             BuildRoom();
             BuildItems();
+            BuildStaff();
             BuildHotspots();
             _os = gameObject.AddComponent<FakeItTillYouCrash.OS.OsController>();
             _os.Build(_frame, _audio, new RectInt(
@@ -195,6 +196,54 @@ void OnDestroy()
 
             var solder = Layer(OfficeItem.SolderingStation, OfficeArt.SolderingStation(), OfficeArt.SolderPos);
             _solderLed = PixelUI.Block("HeatLed", solder.transform, 17, 13, 2, 1, Pal.Red);
+        }
+
+        // ---------------- çalışanlar (TEAM.EXE) ----------------
+        Image[][] _staff;
+        string _staffSig = "";
+
+        void BuildStaff()
+        {
+            _staff = new Image[TeamSystem.RoleCount][];
+            for (int role = 0; role < TeamSystem.RoleCount; role++)
+            {
+                _staff[role] = new Image[TeamSystem.MaxPerRole];
+                for (int i = 0; i < TeamSystem.MaxPerRole; i++)
+                {
+                    var pos = OfficeArt.StaffSpots[role][i];
+                    var img = PixelUI.Pic("Staff" + role + "_" + i, _frame, OfficeArt.Staff(role, i + role), pos.x, pos.y);
+                    img.raycastTarget = false;
+                    img.gameObject.SetActive(false);
+                    _staff[role][i] = img;
+                }
+            }
+            _staffSig = "";
+        }
+
+        void UpdateStaff(float t)
+        {
+            if (_staff == null) return;
+            var s = GameSession.Company;
+            string sig = s.Engineers + "," + s.Marketers + "," + s.SecurityStaff;
+            bool changed = sig != _staffSig;
+            _staffSig = sig;
+            for (int role = 0; role < TeamSystem.RoleCount; role++)
+            {
+                int n = TeamSystem.Count(s, role);
+                for (int i = 0; i < TeamSystem.MaxPerRole; i++)
+                {
+                    var img = _staff[role][i];
+                    if (changed) img.gameObject.SetActive(i < n);
+                    if (i >= n) continue;
+                    // hafif nefes alma / sıçrama
+                    var pos = OfficeArt.StaffSpots[role][i];
+                    float ph = t * 2.2f + role * 1.7f + i * 2.3f;
+                    int bob = Mathf.Repeat(ph, 2f) < 0.25f ? -1 : 0;
+                    var rt = img.rectTransform;
+                    var want = new Vector2(pos.x, -(pos.y + bob));
+                    if (rt.anchoredPosition != want) rt.anchoredPosition = want;
+                }
+            }
         }
 
         static Sprite ScreenSprite(Texture2D t)
@@ -735,6 +784,7 @@ void OnWeekAdvanced(WeekReport r)
             UpdateHotspots(t);
             UpdateIncident(t);
             UpdatePitchButton(t);
+            UpdateStaff(t);
             UpdateEcon(t);
             UpdateExitButton();
             UpdatePauseSelection();

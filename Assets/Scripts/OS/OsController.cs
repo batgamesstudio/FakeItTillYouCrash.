@@ -58,6 +58,7 @@ namespace FakeItTillYouCrash.OS
             _apps.Add(new BankApp());
             _apps.Add(new MarketApp());
             _apps.Add(new DealsApp());
+            _apps.Add(new TeamApp());
 
             _root = PixelUI.Rt("FitycOS", frame, new Vector2(0, AreaY), new Vector2(AreaW, AreaH));
             PixelUI.Pic("Wallpaper", _root, Wallpaper(), 0, 0, true);
@@ -72,7 +73,7 @@ namespace FakeItTillYouCrash.OS
             for (int i = 0; i < _apps.Count; i++)
             {
                 var app = _apps[i];
-                var tile = PixelUI.Rt("Icon_" + app.Id, _root, new Vector2(8, 4 + i * 44), new Vector2(48, 42));
+                var tile = PixelUI.Rt("Icon_" + app.Id, _root, new Vector2(8 + (i / 7) * 54, 4 + (i % 7) * 44), new Vector2(48, 42));
                 var bg = PixelUI.Block("Hover", tile, 0, 0, 48, 42, new Color32(43, 58, 128, 0), true);
                 var icon = PixelUI.Pic("Glyph", tile, PixelArt.Icon(app.IconRows), 15, 3);
                 icon.rectTransform.sizeDelta = new Vector2(18, 18);
@@ -145,7 +146,7 @@ namespace FakeItTillYouCrash.OS
             var size = app.Size;
             int step = _cascade % 6;
             _cascade++;
-            int x = Mathf.Min(70 + step * 18, AreaW - size.x - 4);
+            int x = Mathf.Min((_apps.Count > 7 ? 124 : 70) + step * 18, AreaW - size.x - 4);
             int y = Mathf.Min(8 + step * 14, LayerH - size.y - 4);
 
             var w = new OsWindow { App = app, W = size.x, H = size.y };

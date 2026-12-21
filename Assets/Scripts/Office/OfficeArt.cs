@@ -428,6 +428,73 @@ namespace FakeItTillYouCrash.Office
             return p.ToSprite();
         }
 
+        // ---------------- çalışanlar (TeamSystem) ----------------
+        public const int StaffW = 16, StaffH = 30;
+
+        /// <summary>Rol başına 3 duruş yeri (sol üst köşe, ayaklar zeminde).</summary>
+        public static readonly Vector2Int[][] StaffSpots =
+        {
+            new[] { new Vector2Int(238, 280), new Vector2Int(396, 284), new Vector2Int(420, 279) },   // mühendis: masa çevresi
+            new[] { new Vector2Int(40, 282), new Vector2Int(120, 286), new Vector2Int(196, 280) },    // pazarlamacı: kahve köşesi
+            new[] { new Vector2Int(462, 286), new Vector2Int(584, 280), new Vector2Int(610, 285) }    // güvenlik: raf / tezgah
+        };
+
+        static readonly Color32[] Skins = { H("#f2c79b"), H("#c98d5e"), H("#8a5a3b"), H("#ffd9b8") };
+        static readonly Color32[] Hairs = { H("#2a1a12"), H("#6b3f2a"), H("#e0b050"), H("#11131f"), H("#b04a2a") };
+
+        /// <summary>Piksel çalışan: rol rengi gömlek + rol aksesuarı (kulaklık / kravat / rozet).</summary>
+        public static Sprite Staff(int role, int variant)
+        {
+            Color32 shirt = role == 0 ? H("#2f8fa8") : (role == 1 ? H("#c2306f") : H("#2f8a4c"));
+            Color32 shirtHi = role == 0 ? Pal.Cyan : (role == 1 ? Pal.Magenta : Pal.Green);
+            Color32 skin = Skins[Mathf.Abs(variant) % Skins.Length];
+            Color32 hair = Hairs[Mathf.Abs(variant * 3 + role) % Hairs.Length];
+            Color32 pants = H("#1c2034");
+            var p = new Painter(StaffW, StaffH, Pal.Clear);
+            // gölge
+            p.Rect(2, 28, 12, 2, new Color32(0, 0, 0, 90));
+            // bacaklar + ayakkabı
+            p.Rect(4, 20, 3, 8, pants);
+            p.Rect(9, 20, 3, 8, pants);
+            p.Rect(3, 27, 4, 1, Pal.Ink);
+            p.Rect(9, 27, 4, 1, Pal.Ink);
+            // gövde + kollar
+            p.Rect(3, 11, 10, 10, Pal.Ink);
+            p.Rect(4, 12, 8, 8, shirt);
+            p.Rect(4, 12, 8, 1, shirtHi);
+            p.Rect(1, 12, 3, 7, shirt);
+            p.Rect(12, 12, 3, 7, shirt);
+            p.Rect(1, 19, 2, 2, skin);
+            p.Rect(13, 19, 2, 2, skin);
+            // kafa
+            p.Rect(4, 2, 8, 9, Pal.Ink);
+            p.Rect(5, 3, 6, 7, skin);
+            p.Rect(4, 1, 8, 3, hair);
+            if (variant % 2 == 1) p.Rect(4, 4, 1, 4, hair);   // uzun saç
+            p.Set(6, 6, Pal.Ink);
+            p.Set(9, 6, Pal.Ink);
+            p.Rect(7, 8, 2, 1, H("#a0605a"));
+            // aksesuar
+            if (role == 0)
+            {
+                p.Rect(3, 3, 1, 5, Pal.Grey);
+                p.Rect(12, 3, 1, 5, Pal.Grey);
+                p.Rect(4, 0, 8, 1, Pal.Grey);
+                p.Rect(2, 5, 2, 3, Pal.Cyan);
+            }
+            else if (role == 1)
+            {
+                p.Rect(7, 12, 2, 6, Pal.Amber);
+                p.Set(7, 18, Pal.Amber);
+            }
+            else
+            {
+                p.Rect(9, 14, 3, 3, Pal.Amber2);
+                p.Set(10, 17, Pal.Amber2);
+            }
+            return p.ToSprite();
+        }
+
         public static Sprite Plant()
         {
             var p = new Painter(44, 72, Pal.Clear);

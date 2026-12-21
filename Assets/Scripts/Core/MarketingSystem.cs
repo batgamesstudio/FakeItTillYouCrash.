@@ -56,6 +56,7 @@ namespace FakeItTillYouCrash.Core
             if (s.HasIncident) k *= 0.5f;   // kapalı sunucuya reklam
             // doygunluk: pazarın büyük kısmı zaten sende ise reklam daha az yeni insana ulaşır
             k *= Mathf.Clamp(1f - MarketManager.Share(s) / 100f, 0.25f, 1f);
+            k *= TeamSystem.AdBoost(s);
             return Mathf.Max(0, Mathf.RoundToInt(k));
         }
 
