@@ -90,7 +90,7 @@ namespace FakeItTillYouCrash.Ending
                 "USERS            " + TextUtil.Number(s.Users),
                 "MODULES SHIPPED  " + s.ModulesShipped + "  (AI-ASSISTED " + s.AiUses + ")",
                 "RIVALS BOUGHT    " + s.Acquisitions,
-                "FUNDING ROUNDS   " + s.RoundsWon + " WON / " + s.RoundsDone,
+                "FUNDING ROUNDS   " + s.RoundsWon + " WON / " + s.RoundsDone + (s.Listed ? "  (IPO!)" : ""),
                 "BUGS PATCHED     " + s.IncidentsResolved + " / " + s.IncidentsTotal,
                 "VALUATION        " + TextUtil.Money(System.Math.Max(InvestmentAndCrisisManager.CurrentValuation(s), s.ExitPrice))
             };

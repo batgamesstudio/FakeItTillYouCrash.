@@ -64,6 +64,7 @@ namespace FakeItTillYouCrash.Core
         // GDD 6.1: yatırım turları (kanıt kartı düellosu)
         public int PendingRound;             // 0 = yok, 1.. = bekleyen tur
         public int RoundsDone, RoundsWon;
+        public bool Listed;                          // IPO kazanıldı: borsada (gelir +%15)
         public double Valuation;             // son kazanılan turun değerlemesi
         public double FundingRaised;
 

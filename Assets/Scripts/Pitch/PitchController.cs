@@ -51,7 +51,7 @@ namespace FakeItTillYouCrash.Pitch
             PixelUI.MakeCanvas(transform, "PitchCanvas", out _frame);
 
             var s = GameSession.Company;
-            var round = InvestmentAndCrisisManager.PendingRound(s) ?? InvestorRoundSO.Get(Mathf.Clamp(s.RoundsDone + 1, 1, 3));
+            var round = InvestmentAndCrisisManager.PendingRound(s) ?? InvestorRoundSO.Get(Mathf.Clamp(s.RoundsDone + 1, 1, InvestorRoundSO.All.Count));
             _duel = InvestmentAndCrisisManager.StartDuel(s, round);
 
             BuildRoom();

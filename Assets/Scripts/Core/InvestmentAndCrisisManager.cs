@@ -78,7 +78,7 @@ namespace FakeItTillYouCrash.Core
 
         public static float RevenueMultiplier(CompanyRuntimeState s, EconomyConfigSO cfg)
         {
-            return InCrisis(s) ? cfg.crisisRevenueMult : 1f;
+            return (InCrisis(s) ? cfg.crisisRevenueMult : 1f) * (s.Listed ? 1.15f : 1f);
         }
 
         public static float InterestRate(CompanyRuntimeState s, EconomyConfigSO cfg)
@@ -480,7 +480,7 @@ namespace FakeItTillYouCrash.Core
             // rakibin kartı: ürün puanından güç, %55 konuya uygun
             float rs = d.Rival != null ? MarketManager.RivalScore(d.Rival) : 600f;
             // son turda yatırımcı dev oyuncuya biraz daha yatkın
-            int rp = 2 + (d.Round.order >= 3 ? 1 : 0) + Mathf.Clamp(Mathf.RoundToInt(rs / 300f), 0, 5) + Random.Range(0, 3);
+            int rp = 2 + (d.Round.order >= 3 ? 1 : 0) + (d.Round.order == 4 ? 1 : 0) + Mathf.Clamp(Mathf.RoundToInt(rs / 300f), 0, 5) + Random.Range(0, 3);
             int rcat = Random.value < 0.55f ? res.Question : Random.Range(0, 4);
             var names = RivalCards[rcat];
             res.RivalCard = new PitchCard { Title = names[Random.Range(0, names.Length)], Category = rcat, Power = rp };
@@ -526,6 +526,13 @@ namespace FakeItTillYouCrash.Core
                 s.Valuation = System.Math.Max(s.Valuation, round.fund * round.valuationMultiple);
                 s.Reputation = Mathf.Min(100f, s.Reputation + 5f);
                 if (d.Rival != null) d.Rival.Cash -= round.fund * 0.5;   // kaybeden rakip nakit sıkıntısına girer
+                if (round.order == InvestorRoundSO.IpoOrder)
+                {
+                    s.Listed = true;
+                    s.Reputation = Mathf.Min(100f, s.Reputation + 10f);
+                    MarketingSystem.AddPost(s, "@MARKETWATCH", pname + " RINGS THE OPENING BELL. SHARES UP 80% ON DAY ONE.", 1);
+                    return "IPO WON! YOU ARE PUBLIC. +" + TextUtil.Money(round.fund) + ", REVENUE +15%";
+                }
                 MarketingSystem.AddPost(s, "@TECHCRUNCHY", pname + " RAISES " + TextUtil.Money(round.fund) + " IN "
                     + round.roundName + ". " + d.RivalName + " LEFT EMPTY-HANDED.", 1);
                 return round.roundName + " WON! +" + TextUtil.Money(round.fund);

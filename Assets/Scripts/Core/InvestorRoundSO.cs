@@ -39,6 +39,9 @@ namespace FakeItTillYouCrash.Core
             }
         }
 
+        /// <summary>Halka arz turu: kazanılınca şirket borsada işlem görür.</summary>
+        public const int IpoOrder = 5;
+
         public static InvestorRoundSO Get(int order)
         {
             foreach (var r in All) if (r.order == order) return r;
@@ -54,7 +57,11 @@ namespace FakeItTillYouCrash.Core
                 Make(2, "SERIES A", "VICTORIA VENTURES", 20f, 300000, 8f, new float[] { 1, 2, 3, 2 }, "HYPEAI",
                      "HYPE IS CHEAP. I WANT A PRODUCT THAT DOES NOT FALL OVER."),
                 Make(3, "SERIES B", "MEGAFUND CAPITAL", 40f, 1200000, 10f, new float[] { 2, 1, 2, 3 }, "TITANCORE",
-                     "TITANCORE OWNS THIS MARKET. CONVINCE ME YOU CAN TAKE IT.")
+                     "TITANCORE OWNS THIS MARKET. CONVINCE ME YOU CAN TAKE IT."),
+                Make(4, "SERIES C", "GOLDBRIDGE PARTNERS", 60f, 4000000, 12f, new float[] { 2, 2, 2, 3 }, "LEGACYTECH",
+                     "YOU ARE BIG NOW. PROVE YOU CAN STAY BIG WITHOUT BREAKING."),
+                Make(5, "IPO", "WALL STREET", 70f, 15000000, 15f, new float[] { 2, 2, 3, 3 }, "TITANCORE",
+                     "THE PUBLIC MARKETS WANT NUMBERS, NOT STORIES. RING THE BELL OR GO HOME.")
             };
         }
 
