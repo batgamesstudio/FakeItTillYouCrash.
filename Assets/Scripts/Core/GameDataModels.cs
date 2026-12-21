@@ -57,7 +57,7 @@ namespace FakeItTillYouCrash.Core
 
         // rastgele olaylar (EventSystem)
         public string PendingEvent = "", LastEventId = "";
-        public int LastEventWeek, EventAge, EventsDecided;
+        public int LastEventWeek, EventAge, EventsDecided, EventStaffId;
         public int ChipCrisisWeeks, CloudDealWeeks, ViralWeeks, PrivacyRiskWeeks;                    // çıkarılan büyük sürümler (V2.0, V3.0 ...)
         public List<FeedPost> Feed = new List<FeedPost>();
 

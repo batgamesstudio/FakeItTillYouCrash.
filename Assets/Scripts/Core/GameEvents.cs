@@ -12,6 +12,10 @@ namespace FakeItTillYouCrash.Core
         public System.Func<CompanyRuntimeState, double> CostA, CostB;   // seçeneğin nakit bedeli (0 = bedava)
         public System.Func<CompanyRuntimeState, string> ApplyA, ApplyB; // sonuç mesajı döner
         public System.Func<CompanyRuntimeState, bool> Eligible;
+        // çalışan istekleri: metin hedef kişiye göre üretilir
+        public System.Func<CompanyRuntimeState, string> TitleFn;
+        public System.Func<CompanyRuntimeState, string[]> LinesFn;
+        public System.Func<CompanyRuntimeState, int> PickTarget;   // olay açılınca hedef çalışanın Id'si
     }
 
     /// <summary>
@@ -87,14 +91,78 @@ namespace FakeItTillYouCrash.Core
             new GameEventDef
             {
                 Id = "POACH", Title = "TALENT POACHING",
-                Lines = new[] { "TITANCORE OFFERED ONE OF YOUR ENGINEERS",
-                                "DOUBLE THE SALARY AND A FREE KOMBUCHA TAP.",
-                                "MATCH THE OFFER OR SAY GOODBYE?" },
+                TitleFn = s => "TITANCORE WANTS " + TName(s),
+                LinesFn = s => new[] { "TITANCORE OFFERED " + TName(s) + " (" + TRole(s) + ")",
+                                       "DOUBLE THE SALARY AND A FREE KOMBUCHA TAP.",
+                                       "MATCH THE OFFER (+10% SALARY) OR SAY GOODBYE?" },
                 LabelA = "COUNTER-OFFER", LabelB = "LET THEM GO",
-                CostA = s => 6000, CostB = s => 0,
-                ApplyA = s => "THEY STAYED. LOYALTY (AND MONEY) WINS.",
-                ApplyB = s => { var l = TeamSystem.OfRole(s, TeamSystem.Engineer); if (l.Count > 0) TeamSystem.Leave(s, l[0]); return "YOUR ENGINEER LEFT FOR TITANCORE."; },
-                Eligible = s => s.Engineers > 0
+                CostA = s => { var e = Target(s); return e != null ? System.Math.Round(TeamSystem.SalaryOf(e) * 2) : 0; },
+                CostB = s => 0,
+                ApplyA = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                e.SalaryMult *= 1.1f; e.Morale = Mathf.Min(100f, e.Morale + 10f);
+                                return e.Name + " STAYED. LOYALTY (AND MONEY) WINS."; },
+                ApplyB = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                TeamSystem.Leave(s, e); return e.Name + " LEFT FOR TITANCORE."; },
+                PickTarget = s => BestEmployee(s),
+                Eligible = s => s.Staff != null && s.Staff.Count > 0
+            },
+            new GameEventDef
+            {
+                Id = "RAISE", Title = "RAISE REQUEST",
+                TitleFn = s => TName(s) + " WANTS A RAISE",
+                LinesFn = s =>
+                {
+                    var e = Target(s);
+                    int weeks = e != null ? s.Week - e.HiredWeek : 0;
+                    double add = e != null ? TeamSystem.SalaryOf(e) * 0.2 : 0;
+                    return new[] { TName(s) + " (" + TRole(s) + ") HAS BEEN HERE " + weeks + " WEEKS.",
+                                   "THEY ASK FOR 20% MORE: +" + TextUtil.Money(add) + " EVERY WEEK.",
+                                   "SAY NO AND THEIR MORALE WILL DROP HARD." };
+                },
+                LabelA = "GIVE THE RAISE", LabelB = "SAY NO",
+                CostA = s => 0, CostB = s => 0,
+                ApplyA = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                e.SalaryMult *= 1.2f; e.Morale = Mathf.Min(100f, e.Morale + 25f);
+                                return e.Name + " IS THRILLED. SALARY +20%."; },
+                ApplyB = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                e.Morale = Mathf.Max(0f, e.Morale - 20f);
+                                return e.Name + " IS DISAPPOINTED. MORALE -20."; },
+                PickTarget = s => LongestServing(s),
+                Eligible = s => LongestServing(s) > 0
+            },
+            new GameEventDef
+            {
+                Id = "REMOTE", Title = "REMOTE WORK REQUEST",
+                TitleFn = s => TName(s) + " WANTS TO WORK REMOTE",
+                LinesFn = s => new[] { TName(s) + " (" + TRole(s) + ") ASKS TO WORK FROM HOME.",
+                                       "HAPPIER PERSON, SLIGHTLY LESS OUTPUT,",
+                                       "AND THEY WON'T BE AROUND THE OFFICE ANYMORE." },
+                LabelA = "ALLOW IT", LabelB = "OFFICE ONLY",
+                CostA = s => 0, CostB = s => 0,
+                ApplyA = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                e.Remote = true; e.Morale = Mathf.Min(100f, e.Morale + 20f);
+                                return e.Name + " NOW WORKS FROM HOME. MORALE +20."; },
+                ApplyB = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                e.Morale = Mathf.Max(0f, e.Morale - 12f);
+                                return e.Name + " GRUMBLES BACK TO THEIR DESK. MORALE -12."; },
+                PickTarget = s => RandomEmployee(s, false),
+                Eligible = s => RandomEmployee(s, false) > 0
+            },
+            new GameEventDef
+            {
+                Id = "RETURN", Title = "BACK TO THE OFFICE?",
+                TitleFn = s => TName(s) + " MISSES THE OFFICE",
+                LinesFn = s => new[] { TName(s) + " HAS BEEN WORKING FROM HOME FOR A WHILE.",
+                                       "THEY SAY THEY MISS THE TEAM (AND THE SNACKS).",
+                                       "WELCOME THEM BACK, OR KEEP THEM REMOTE?" },
+                LabelA = "WELCOME BACK", LabelB = "STAY REMOTE",
+                CostA = s => 0, CostB = s => 0,
+                ApplyA = s => { var e = Target(s); if (e == null) return "THEY ALREADY LEFT.";
+                                e.Remote = false; e.Morale = Mathf.Min(100f, e.Morale + 10f);
+                                return e.Name + " IS BACK IN THE OFFICE."; },
+                ApplyB = s => "NOTHING CHANGES. THEY KEEP WORKING FROM HOME.",
+                PickTarget = s => RandomEmployee(s, true),
+                Eligible = s => RandomEmployee(s, true) > 0
             },
             new GameEventDef
             {
@@ -109,6 +177,37 @@ namespace FakeItTillYouCrash.Core
                 Eligible = s => s.Users >= 2000
             }
         };
+
+        // ---------------------------------------------------------------- çalışan hedefi
+        static Employee Target(CompanyRuntimeState s) { return TeamSystem.Find(s, s.EventStaffId); }
+        static string TName(CompanyRuntimeState s) { var e = Target(s); return e != null ? e.Name : "SOMEONE"; }
+        static string TRole(CompanyRuntimeState s) { var e = Target(s); return e != null ? TeamSystem.Names[e.Role] : "STAFF"; }
+
+        static int BestEmployee(CompanyRuntimeState s)
+        {
+            Employee best = null;
+            if (s.Staff != null) foreach (var e in s.Staff) if (best == null || TeamSystem.Productivity(e) > TeamSystem.Productivity(best)) best = e;
+            return best != null ? best.Id : 0;
+        }
+
+        static int LongestServing(CompanyRuntimeState s)
+        {
+            Employee best = null;
+            if (s.Staff != null)
+                foreach (var e in s.Staff)
+                    if (s.Week - e.HiredWeek >= 12 && e.SalaryMult < 1.5f && (best == null || e.HiredWeek < best.HiredWeek)) best = e;
+            return best != null ? best.Id : 0;
+        }
+
+        static int RandomEmployee(CompanyRuntimeState s, bool remote)
+        {
+            var list = new List<Employee>();
+            if (s.Staff != null) foreach (var e in s.Staff) if (e.Remote == remote && s.Week - e.HiredWeek >= 4) list.Add(e);
+            return list.Count > 0 ? list[Random.Range(0, list.Count)].Id : 0;
+        }
+
+        public static string TitleOf(CompanyRuntimeState s, GameEventDef e) { return e.TitleFn != null ? e.TitleFn(s) : e.Title; }
+        public static string[] LinesOf(CompanyRuntimeState s, GameEventDef e) { return e.LinesFn != null ? e.LinesFn(s) : e.Lines; }
 
         static string Name()
         {
@@ -182,7 +281,7 @@ namespace FakeItTillYouCrash.Core
                 {
                     var e = Pending(s);
                     string msg = Decide(s, false);
-                    if (e != null && msg != null) r.AddNews("NO DECISION ON " + e.Title + ": " + e.LabelB + ". " + msg, -1);
+                    if (e != null && msg != null) r.AddNews("NO DECISION ON " + TitleOf(s, e) + ": " + e.LabelB + ". " + msg, -1);
                     else s.PendingEvent = "";
                 }
                 return;
@@ -197,11 +296,12 @@ namespace FakeItTillYouCrash.Core
             if (options.Count == 0) return;
             var pick = options[Random.Range(0, options.Count)];
             s.PendingEvent = pick.Id;
+            s.EventStaffId = pick.PickTarget != null ? pick.PickTarget(s) : 0;
             s.LastEventId = pick.Id;
             s.LastEventWeek = s.Week;
             s.EventAge = 0;
-            r.EventStarted = pick.Title;
-            r.AddNews("DECISION NEEDED: " + pick.Title + "! PRESS E.", 0);
+            r.EventStarted = TitleOf(s, pick);
+            r.AddNews("DECISION NEEDED: " + TitleOf(s, pick) + "! PRESS E.", 0);
         }
     }
 }

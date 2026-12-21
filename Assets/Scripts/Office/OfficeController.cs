@@ -5,6 +5,7 @@ using FakeItTillYouCrash.MainMenu;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using Random = UnityEngine.Random;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -204,9 +205,24 @@ void OnDestroy()
             public int Id, Role;
             public Image Img;
             public PText Name;
-            public Vector2 Pos, Home;
+            public Vector2 Pos, Home, Target;
             public bool Hover;
+            // canlı ofis: yürüme + konuşma balonu
+            public Sprite[] Frames;
+            public int Frame;
+            public float Wait, Step;
+            public RectTransform Bubble;
+            public float BubbleT;
         }
+
+        // yürünebilecek noktalar (zemin şeridi, sprite üst-sol köşesi)
+        static readonly Vector2[] Pois =
+        {
+            new Vector2(150, 281), new Vector2(205, 284), new Vector2(300, 287), new Vector2(350, 288),
+            new Vector2(450, 286), new Vector2(530, 283), new Vector2(600, 282), new Vector2(60, 285)
+        };
+        static readonly Vector2 CoffeeSpot = new Vector2(92, 280);
+        float _chatterT = 4f;
 
         readonly List<StaffActor> _actors = new List<StaffActor>();
         RectTransform _staffLayer;
@@ -221,7 +237,12 @@ void OnDestroy()
 
         void RebuildStaffActors(CompanyRuntimeState s)
         {
-            foreach (var a in _actors) { if (a.Img != null) Destroy(a.Img.gameObject); if (a.Name != null && a.Name.Img != null) Destroy(a.Name.Img.gameObject); }
+            foreach (var a in _actors)
+            {
+                if (a.Img != null) Destroy(a.Img.gameObject);
+                if (a.Name != null && a.Name.Img != null) Destroy(a.Name.Img.gameObject);
+                if (a.Bubble != null) Destroy(a.Bubble.gameObject);
+            }
             _actors.Clear();
             var slot = new int[TeamSystem.RoleCount];
             foreach (var e in s.Staff)
@@ -230,8 +251,9 @@ void OnDestroy()
                 int k = slot[e.Role]++;
                 var spots = OfficeArt.StaffSpots[e.Role];
                 var home = spots[k % spots.Length];
-                var a = new StaffActor { Id = e.Id, Role = e.Role, Home = home, Pos = home };
-                a.Img = PixelUI.Pic("Staff" + e.Id, _staffLayer, OfficeArt.Staff(e.Role, e.Variant), home.x, home.y, true);
+                var a = new StaffActor { Id = e.Id, Role = e.Role, Home = home, Pos = home, Target = home, Wait = Random.Range(1f, 6f) };
+                a.Frames = new[] { OfficeArt.Staff(e.Role, e.Variant, 0), OfficeArt.Staff(e.Role, e.Variant, 1), OfficeArt.Staff(e.Role, e.Variant, 2) };
+                a.Img = PixelUI.Pic("Staff" + e.Id, _staffLayer, a.Frames[0], home.x, home.y, true);
                 var relay = a.Img.gameObject.AddComponent<HotspotRelay>();
                 int id = e.Id;
                 relay.Enter = () => { a.Hover = true; if (!_paused) _audio.Hover(); };
@@ -255,19 +277,125 @@ void OnDestroy()
             if (sig != _staffSig) { _staffSig = sig; RebuildStaffActors(s); }
 
             bool busy = _paused || _leaving || _os.IsVisible || _bench.IsVisible;
+            bool live = !busy && _clock.Speed != GameClock.SpeedPaused && _staffCard == null && !s.GameOver;
+            float dt = Time.deltaTime;
+
+            // ara sıra biri bir şey söyler
+            if (live && _actors.Count > 1) SortActors();
+            if (live && _actors.Count > 0)
+            {
+                _chatterT -= dt;
+                if (_chatterT <= 0f)
+                {
+                    _chatterT = Random.Range(4f, 9f) / Mathf.Max(1f, Mathf.Sqrt(_actors.Count));
+                    var who = _actors[Random.Range(0, _actors.Count)];
+                    var emp = TeamSystem.Find(s, who.Id);
+                    if (emp != null && who.Bubble == null) Say(who, TeamSystem.Chatter(s, emp));
+                }
+            }
+
             for (int i = 0; i < _actors.Count; i++)
             {
                 var a = _actors[i];
+                var emp = TeamSystem.Find(s, a.Id);
+                StepActor(s, a, emp, live, dt);
+                if (a.Bubble != null)
+                {
+                    a.BubbleT -= dt;
+                    if (a.BubbleT <= 0f || busy) { Destroy(a.Bubble.gameObject); a.Bubble = null; }
+                    else PlaceBubble(a);
+                }
                 // hafif nefes alma / sıçrama
                 float ph = t * 2.2f + a.Id * 1.7f;
                 int bob = Mathf.Repeat(ph, 2f) < 0.25f ? -1 : 0;
                 var want = new Vector2(Mathf.Round(a.Pos.x), -(Mathf.Round(a.Pos.y) + bob));
                 var rt = a.Img.rectTransform;
                 if (rt.anchoredPosition != want) rt.anchoredPosition = want;
-                bool showName = a.Hover && !busy && _staffCard == null;
+                bool showName = a.Hover && !busy && _staffCard == null && a.Bubble == null;
                 if (a.Name.Img.enabled != showName) a.Name.Img.enabled = showName;
                 if (showName) a.Name.Move(a.Pos.x + OfficeArt.StaffW / 2f, a.Pos.y - 10);
             }
+        }
+
+        /// <summary>Öndeki (aşağıdaki) çalışan arkadakinin üstüne çizilir; balonlar en üstte.</summary>
+        void SortActors()
+        {
+            _actors.Sort((x, y) => x.Pos.y.CompareTo(y.Pos.y));
+            foreach (var a in _actors) a.Img.transform.SetAsLastSibling();
+            foreach (var a in _actors) { a.Name.Img.transform.SetAsLastSibling(); if (a.Bubble != null) a.Bubble.SetAsLastSibling(); }
+        }
+
+        /// <summary>Canlı ofis: çalışan bekler, sonra masasına ya da ofiste bir noktaya yürür.</summary>
+        void StepActor(CompanyRuntimeState s, StaffActor a, Employee e, bool live, float dt)
+        {
+            int frame = 0;
+            if (live)
+            {
+                if (a.Wait > 0f) a.Wait -= dt;
+                else
+                {
+                    Vector2 d = a.Target - a.Pos;
+                    float dist = d.magnitude;
+                    if (dist < 0.5f)
+                    {
+                        a.Pos = a.Target;
+                        bool atHome = (a.Target - a.Home).sqrMagnitude < 1f;
+                        bool tired = e != null && e.Morale < 30f;
+                        a.Wait = atHome ? Random.Range(5f, 12f) : Random.Range(2f, 6f);
+                        if (tired) a.Wait *= 2f;
+                        // sıradaki hedef: yorgun olan masasında kalır, diğerleri dolaşır
+                        if (!atHome || tired || Random.value < 0.35f) a.Target = a.Home;
+                        else if (TeamSystem.HasCoffeeMachine(s) && Random.value < 0.35f)
+                            a.Target = CoffeeSpot + new Vector2(Random.Range(-6f, 10f), Random.Range(0f, 4f));
+                        else
+                        {
+                            var p = Pois[Random.Range(0, Pois.Length)];
+                            a.Target = p + new Vector2(Random.Range(-10f, 10f), Random.Range(-2f, 2f));
+                        }
+                        // yanındaki biriyle sohbet
+                        if (!atHome && a.Bubble == null && Random.value < 0.4f)
+                            foreach (var o in _actors)
+                                if (o != a && (o.Pos - a.Pos).sqrMagnitude < 40f * 40f && e != null) { Say(a, TeamSystem.Chatter(s, e)); break; }
+                    }
+                    else
+                    {
+                        float speed = (e != null && e.Morale >= 75f ? 24f : 18f) * (_clock.Speed == GameClock.SpeedFast ? 1.6f : 1f);
+                        a.Pos += d / dist * Mathf.Min(dist, speed * dt);
+                        a.Step += dt * 6f;
+                        frame = ((int)a.Step % 2) + 1;
+                    }
+                }
+            }
+            if (frame != a.Frame) { a.Frame = frame; a.Img.sprite = a.Frames[frame]; }
+        }
+
+        void Say(StaffActor a, string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            int w = PixelFont.Width(text, 1) + 8;
+            // başka bir balonla çakışıyorsa sus (okunaklı kalsın)
+            float bx = Mathf.Clamp(a.Pos.x + OfficeArt.StaffW / 2f - w / 2f, 2f, PixelUI.RW - w - 2f);
+            foreach (var o in _actors)
+            {
+                if (o == a || o.Bubble == null) continue;
+                float ox = o.Bubble.anchoredPosition.x, ow = o.Bubble.sizeDelta.x;
+                if (bx < ox + ow + 4f && ox < bx + w + 4f && Mathf.Abs(o.Pos.y - a.Pos.y) < 16f) return;
+            }
+            if (a.Bubble != null) Destroy(a.Bubble.gameObject);
+            a.Bubble = PixelUI.Rt("Bubble" + a.Id, _staffLayer, Vector2.zero, new Vector2(w, 13));
+            PixelUI.Block("E", a.Bubble, 0, 0, w, 13, Pal.Ink);
+            PixelUI.Block("F", a.Bubble, 1, 1, w - 2, 11, BubbleCol);
+            PixelUI.Lbl(a.Bubble, "T", text, 4, 3, 1, Pal.Ink);
+            a.BubbleT = 3.2f;
+            PlaceBubble(a);
+        }
+
+        void PlaceBubble(StaffActor a)
+        {
+            float w = a.Bubble.sizeDelta.x;
+            float x = Mathf.Clamp(a.Pos.x + OfficeArt.StaffW / 2f - w / 2f, 2f, PixelUI.RW - w - 2f);
+            float y = a.Pos.y - 16f;
+            a.Bubble.anchoredPosition = new Vector2(Mathf.Round(x), -Mathf.Round(y));
         }
 
         /// <summary>T tuşu: sıradaki çalışanın kartını açar.</summary>
@@ -602,7 +730,7 @@ void BuildHud()
             if (_btnEvent.gameObject.activeSelf != show) _btnEvent.gameObject.SetActive(show);
             if (show)
             {
-                string lbl = e.Title + "!  [E]";
+                string lbl = GameEvents.TitleOf(s, e) + "!  [E]";
                 if (_btnEvent.Label.Value != lbl) _btnEvent.SetLabel(lbl);
                 Color32 want = Mathf.Repeat(t, 1f) < 0.6f ? Pal.Magenta : Pal.White;
                 if (_btnEvent.TextNormal.r != want.r || _btnEvent.TextNormal.g != want.g)
@@ -626,9 +754,11 @@ void BuildHud()
             PixelUI.Block("Border", _eventDlg, 131, 93, 378, 158, Pal.Magenta);
             PixelUI.Block("Face", _eventDlg, 133, 95, 374, 154, Pal.Navy0);
             PixelUI.Lbl(_eventDlg, "K", "DECISION NEEDED", cx, 102, 1, Pal.Grey, null, null, true);
-            PixelUI.Lbl(_eventDlg, "T", e.Title, cx, 116, 2, Pal.Magenta, null, Pal.Ink, true);
-            for (int i = 0; i < e.Lines.Length; i++)
-                PixelUI.Lbl(_eventDlg, "L" + i, e.Lines[i], cx, 144 + i * 12, 1, Pal.TextLight, null, null, true);
+            string title = GameEvents.TitleOf(s, e);
+            PixelUI.Lbl(_eventDlg, "T", title, cx, 116, title.Length > 28 ? 1 : 2, Pal.Magenta, null, Pal.Ink, true);
+            var elines = GameEvents.LinesOf(s, e);
+            for (int i = 0; i < elines.Length; i++)
+                PixelUI.Lbl(_eventDlg, "L" + i, elines[i], cx, 144 + i * 12, 1, Pal.TextLight, null, null, true);
             int left = GameEvents.AutoDecideWeeks - s.EventAge;
             PixelUI.Lbl(_eventDlg, "Auto", "NO ANSWER IN " + left + (left == 1 ? " WEEK" : " WEEKS") + " = " + e.LabelB, cx, 186, 1, Pal.Grey, null, null, true);
 

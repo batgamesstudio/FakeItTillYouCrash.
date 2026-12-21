@@ -486,6 +486,28 @@ namespace FakeItTillYouCrash.Core
             return Pick(lines);
         }
 
+        /// <summary>Ofiste kafa üstünde çıkan kısa konuşma balonu (en fazla ~26 karakter).</summary>
+        public static string Chatter(CompanyRuntimeState s, Employee e)
+        {
+            var l = new List<string>();
+            if (s.HasIncident) { l.Add("PROD IS DOWN!!"); l.Add("WHO BROKE THE SERVER?"); }
+            if (InvestmentAndCrisisManager.InCrisis(s)) l.Add("IS THE ECONOMY OK?");
+            if (s.WeeksOverLimit > 0) l.Add("WHERE IS MY SALARY?");
+            if (e.Morale < 30f) { l.Add("I'M SO TIRED..."); l.Add("UPDATING MY CV..."); l.Add("*SIGH*"); }
+            else if (e.Morale >= 75f) { l.Add("LOVE THIS TEAM!"); l.Add("WE'RE CRUSHING IT!"); }
+            else { l.Add("COFFEE TIME?"); l.Add("MEETING AT 3?"); l.Add("PIZZA WHEN?"); }
+            if (s.Listed) l.Add("STOCK IS UP!");
+            if (RdSystem.IsMajorRelease(s)) l.Add("V" + RdSystem.NextMajorVersion(s) + ".0 HYPE!");
+            switch (e.Role)
+            {
+                case Engineer: l.Add("SHIP IT!"); l.Add("IT WORKS ON MY MACHINE"); if (s.AiUses > 3) l.Add("WHO WROTE THIS AI CODE?"); break;
+                case Marketer: l.Add(s.CampaignActive ? "ADS ARE WORKING!" : "WE NEED AN AD!"); l.Add("GOING VIRAL SOON"); break;
+                default: l.Add(s.TechnicalDebt > 40f ? "SO MUCH TECH DEBT" : "LOGS LOOK CLEAN"); l.Add("PATCH TUESDAY!"); break;
+            }
+            l.Add("TITANCORE IS SCARY");
+            return Pick(l);
+        }
+
         /// <summary>Kartta görünen "şu an ne yapıyor" satırı.</summary>
         public static string Activity(CompanyRuntimeState s, Employee e)
         {

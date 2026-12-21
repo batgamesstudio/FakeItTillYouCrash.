@@ -443,7 +443,10 @@ namespace FakeItTillYouCrash.Office
         static readonly Color32[] Hairs = { H("#2a1a12"), H("#6b3f2a"), H("#e0b050"), H("#11131f"), H("#b04a2a") };
 
         /// <summary>Piksel çalışan: rol rengi gömlek + rol aksesuarı (kulaklık / kravat / rozet).</summary>
-        public static Sprite Staff(int role, int variant)
+        public static Sprite Staff(int role, int variant) { return Staff(role, variant, 0); }
+
+        /// <summary>frame 0 = duruyor, 1/2 = yürüme adımları (bir bacak havada).</summary>
+        public static Sprite Staff(int role, int variant, int frame)
         {
             Color32 shirt = role == 0 ? H("#2f8fa8") : (role == 1 ? H("#c2306f") : H("#2f8a4c"));
             Color32 shirtHi = role == 0 ? Pal.Cyan : (role == 1 ? Pal.Magenta : Pal.Green);
@@ -454,10 +457,11 @@ namespace FakeItTillYouCrash.Office
             // gölge
             p.Rect(2, 28, 12, 2, new Color32(0, 0, 0, 90));
             // bacaklar + ayakkabı
-            p.Rect(4, 20, 3, 8, pants);
-            p.Rect(9, 20, 3, 8, pants);
-            p.Rect(3, 27, 4, 1, Pal.Ink);
-            p.Rect(9, 27, 4, 1, Pal.Ink);
+            int lUp = frame == 1 ? 2 : 0, rUp = frame == 2 ? 2 : 0;
+            p.Rect(4, 20, 3, 8 - lUp, pants);
+            p.Rect(9, 20, 3, 8 - rUp, pants);
+            p.Rect(3 + (frame == 1 ? 1 : 0), 27 - lUp, 4, 1, Pal.Ink);
+            p.Rect(9 - (frame == 2 ? 1 : 0), 27 - rUp, 4, 1, Pal.Ink);
             // gövde + kollar
             p.Rect(3, 11, 10, 10, Pal.Ink);
             p.Rect(4, 12, 8, 8, shirt);
