@@ -50,7 +50,12 @@ namespace FakeItTillYouCrash.Core
         // ekip (TeamSystem)
         public int Engineers, Marketers, SecurityStaff, Hires, TeamFeatures;
         public float TeamProgress;
-        public int MajorReleases;                    // çıkarılan büyük sürümler (V2.0, V3.0 ...)
+        public int MajorReleases;
+
+        // rastgele olaylar (EventSystem)
+        public string PendingEvent = "", LastEventId = "";
+        public int LastEventWeek, EventAge, EventsDecided;
+        public int ChipCrisisWeeks, CloudDealWeeks, ViralWeeks, PrivacyRiskWeeks;                    // çıkarılan büyük sürümler (V2.0, V3.0 ...)
         public List<FeedPost> Feed = new List<FeedPost>();
 
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
@@ -144,7 +149,8 @@ namespace FakeItTillYouCrash.Core
         public string NewIncident;           // bu hafta sonunda yeni kritik hata çıktıysa kodu
         public bool CampaignRan, Backlash;
         public bool TeamFeature;
-        public string NewRival;              // bu hafta pazara giren rakip (varsa)
+        public string NewRival;
+        public string EventStarted;          // bu hafta açılan karar olayı (varsa)              // bu hafta pazara giren rakip (varsa)
         public int CampaignUsers, BacklashLostUsers;
         public float ShareBefore, ShareAfter;
         public int MigrationNet;             // rakiplerle net kullanıcı alışverişi
@@ -203,7 +209,7 @@ namespace FakeItTillYouCrash.Core
 
         public static float WeeklyExpenses(CompanyRuntimeState s, EconomyConfigSO cfg)
         {
-            return cfg.baseWeeklyCosts + s.Users / 1000f * cfg.serverCostPer1000Users + (float)TeamSystem.WeeklySalaries(s);
+            return cfg.baseWeeklyCosts + s.Users / 1000f * cfg.serverCostPer1000Users * GameEvents.ServerCostMult(s) + (float)TeamSystem.WeeklySalaries(s);
         }
 
         public static WeekReport AdvanceWeek(CompanyRuntimeState s, EconomyConfigSO cfg)
@@ -226,7 +232,7 @@ namespace FakeItTillYouCrash.Core
             if (s.CashHistory.Count > 26) s.CashHistory.RemoveAt(0);
 
             // organik büyüme ve kayıp
-            r.NewUsers = Mathf.RoundToInt(cfg.baseOrganicUsers * rep * stab01 + s.Users * cfg.organicGrowthPct * stab01);
+            r.NewUsers = Mathf.RoundToInt((cfg.baseOrganicUsers * rep * stab01 + s.Users * cfg.organicGrowthPct * stab01) * GameEvents.OrganicMult(s));
             r.LostUsers = Mathf.RoundToInt(s.Users * cfg.churnPct * (1f - stab01) * 2f + s.Users * cfg.incidentChurnPct * down);
             int before = s.Users;
             s.Users = Mathf.Max(0, s.Users + r.NewUsers - r.LostUsers);
@@ -267,6 +273,8 @@ namespace FakeItTillYouCrash.Core
                 }
             }
 
+            // rastgele olaylar ve kararlar
+            GameEvents.EndOfWeek(s, r);
             // GDD 6.2: ekonomik kriz, haciz ve ofis büyümesi
             InvestmentAndCrisisManager.EndOfWeek(s, cfg, r);
             return r;

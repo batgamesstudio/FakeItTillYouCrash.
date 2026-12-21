@@ -427,6 +427,76 @@ void BuildHud()
             ShowToast("OFFER DECLINED. THE MONOPOLY IS STILL OUT THERE.", Pal.Amber);
         }
 
+        // ---------------- rastgele olaylar (EventSystem) ----------------
+        PixelButton _btnEvent;
+        RectTransform _eventDlg;
+
+        void UpdateEventButton(float t)
+        {
+            var s = GameSession.Company;
+            if (_btnEvent == null)
+            {
+                _btnEvent = PixelUI.Button(_frame, "Event", PixelUI.RW / 2f - 110, 72, 220, 16, "DECISION NEEDED  [E]",
+                                           OpenEventDialog, _audio, Navigation.Mode.None);
+            }
+            var e = GameEvents.Pending(s);
+            bool show = e != null && !s.GameOver && !_os.IsVisible && !_bench.IsOpen && !_paused && !_leaving && _eventDlg == null && _exitDlg == null;
+            if (_btnEvent.gameObject.activeSelf != show) _btnEvent.gameObject.SetActive(show);
+            if (show)
+            {
+                string lbl = e.Title + "!  [E]";
+                if (_btnEvent.Label.Value != lbl) _btnEvent.SetLabel(lbl);
+                Color32 want = Mathf.Repeat(t, 1f) < 0.6f ? Pal.Magenta : Pal.White;
+                if (_btnEvent.TextNormal.r != want.r || _btnEvent.TextNormal.g != want.g)
+                {
+                    _btnEvent.TextNormal = want;
+                    _btnEvent.Refresh();
+                }
+            }
+        }
+
+        void OpenEventDialog()
+        {
+            var s = GameSession.Company;
+            var e = GameEvents.Pending(s);
+            if (e == null || _eventDlg != null || _exitDlg != null || _leaving) return;
+            _clock.SetSpeed(GameClock.SpeedPaused);
+            float cx = PixelUI.RW / 2f;
+            _eventDlg = PixelUI.Rt("EventDlg", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
+            PixelUI.Block("Dim", _eventDlg, 0, 0, PixelUI.RW, PixelUI.RH, new Color32(5, 7, 15, 200), true);
+            PixelUI.Block("Edge", _eventDlg, 130, 92, 380, 160, Pal.Ink);
+            PixelUI.Block("Border", _eventDlg, 131, 93, 378, 158, Pal.Magenta);
+            PixelUI.Block("Face", _eventDlg, 133, 95, 374, 154, Pal.Navy0);
+            PixelUI.Lbl(_eventDlg, "K", "DECISION NEEDED", cx, 102, 1, Pal.Grey, null, null, true);
+            PixelUI.Lbl(_eventDlg, "T", e.Title, cx, 116, 2, Pal.Magenta, null, Pal.Ink, true);
+            for (int i = 0; i < e.Lines.Length; i++)
+                PixelUI.Lbl(_eventDlg, "L" + i, e.Lines[i], cx, 144 + i * 12, 1, Pal.TextLight, null, null, true);
+            int left = GameEvents.AutoDecideWeeks - s.EventAge;
+            PixelUI.Lbl(_eventDlg, "Auto", "NO ANSWER IN " + left + (left == 1 ? " WEEK" : " WEEKS") + " = " + e.LabelB, cx, 186, 1, Pal.Grey, null, null, true);
+
+            double ca = e.CostA(s), cb = e.CostB(s);
+            string la = e.LabelA + (ca > 0 ? " " + TextUtil.Money(ca) : "");
+            string lb = e.LabelB + (cb > 0 ? " " + TextUtil.Money(cb) : "");
+            var a = PixelUI.Button(_eventDlg, "A", 150, 208, 164, 18, la, () => DecideEvent(true), _audio);
+            a.interactable = GameEvents.CanAfford(s, e, true);
+            a.Refresh();
+            var b = PixelUI.Button(_eventDlg, "B", 326, 208, 164, 18, lb, () => DecideEvent(false), _audio);
+            b.interactable = GameEvents.CanAfford(s, e, false);
+            b.Refresh();
+            if (!a.interactable) PixelUI.Lbl(_eventDlg, "NoCash", "NOT ENOUGH CASH", 232, 230, 1, Pal.Red, null, null, true);
+            PixelUI.SelectSilently(a.interactable ? a : b);
+        }
+
+        void DecideEvent(bool optionA)
+        {
+            string msg = GameEvents.Decide(GameSession.Company, optionA);
+            if (msg == null) { _audio.Error(); return; }
+            GameSession.SaveCompany();
+            if (_eventDlg != null) { Destroy(_eventDlg.gameObject); _eventDlg = null; }
+            _audio.Boot();
+            ShowToast(msg, optionA ? Pal.Cyan : Pal.Amber);
+        }
+
         void GoPitch()
         {
             if (_leaving || GameSession.Company.PendingRound <= 0) return;
@@ -787,6 +857,7 @@ void OnWeekAdvanced(WeekReport r)
             UpdateStaff(t);
             UpdateEcon(t);
             UpdateExitButton();
+            UpdateEventButton(t);
             UpdatePauseSelection();
 
             if (_toastT > 0f)
@@ -954,6 +1025,7 @@ void OnWeekAdvanced(WeekReport r)
 #if ENABLE_INPUT_SYSTEM
             if (kb != null && kb.pKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) GoPitch();
             if (kb != null && kb.oKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) OpenExitDialog();
+            if (kb != null && kb.eKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) OpenEventDialog();
 #endif
         }
     
