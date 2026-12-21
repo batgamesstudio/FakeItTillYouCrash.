@@ -172,8 +172,30 @@ namespace FakeItTillYouCrash.RnD
                 if (_pz == null || _mode != Mode.Puzzle || _pzModule != s.ModulesShipped || _pz.Solved)
                     NewPuzzle(Mode.Puzzle);
                 else RefreshPanels();
+                TryHint();
             }
             else SetDone();
+        }
+
+        /// <summary>Mühendis yeteneği: bekleyen ipucu varsa bağlanmamış bir hattı doğru çizer.</summary>
+        void TryHint()
+        {
+            var s = GameSession.Company;
+            if (_mode != Mode.Puzzle || _pz == null || _pz.Solved || _aiRunning || _solvedT > 0f || s.HintTokens <= 0) return;
+            int idx = -1;
+            for (int i = 0; i < _pz.Nets.Count; i++)
+                if (!_pz.Nets[i].Connected && _pz.Nets[i].Solution != null && _pz.Nets[i].Solution.Count > 1) { idx = i; break; }
+            if (idx < 0) return;
+            TeamSystem.ConsumeHint(s);
+            var sol = _pz.Nets[idx].Solution;
+            _pz.PointerDown(sol[0]);
+            for (int k = 1; k < sol.Count; k++) _pz.DragTo(sol[k]);
+            _pz.PointerUp();
+            _aiLine = TeamSystem.HintGiver(s) + ": I ROUTED ONE WIRE FOR YOU.";
+            _dirty = true;
+            _audio.Click();
+            GameSession.SaveCompany();
+            if (_pz.Solved) OnSolved(); else RefreshPanels();
         }
 
         void NewPuzzle(Mode mode)

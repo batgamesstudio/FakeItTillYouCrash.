@@ -50,6 +50,9 @@ namespace FakeItTillYouCrash.Core
         // ekip (TeamSystem)
         public int Engineers, Marketers, SecurityStaff, Hires, TeamFeatures;
         public float TeamProgress;
+        public List<Employee> Staff = new List<Employee>();   // her çalışan ayrı (isim, moral)
+        public int NextStaffId, HintTokens, MajorSeenByTeam;
+        public int LastPartyWeek = -99;
         public int MajorReleases;
 
         // rastgele olaylar (EventSystem)

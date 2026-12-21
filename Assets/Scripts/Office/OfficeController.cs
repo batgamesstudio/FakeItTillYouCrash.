@@ -198,52 +198,210 @@ void OnDestroy()
             _solderLed = PixelUI.Block("HeatLed", solder.transform, 17, 13, 2, 1, Pal.Red);
         }
 
-        // ---------------- çalışanlar (TEAM.EXE) ----------------
-        Image[][] _staff;
+        // ---------------- çalışanlar (TEAM.EXE): ofiste tıklanabilir karakterler ----------------
+        sealed class StaffActor
+        {
+            public int Id, Role;
+            public Image Img;
+            public PText Name;
+            public Vector2 Pos, Home;
+            public bool Hover;
+        }
+
+        readonly List<StaffActor> _actors = new List<StaffActor>();
+        RectTransform _staffLayer;
         string _staffSig = "";
+        int _staffCycle = -1;
 
         void BuildStaff()
         {
-            _staff = new Image[TeamSystem.RoleCount][];
-            for (int role = 0; role < TeamSystem.RoleCount; role++)
-            {
-                _staff[role] = new Image[TeamSystem.MaxPerRole];
-                for (int i = 0; i < TeamSystem.MaxPerRole; i++)
-                {
-                    var pos = OfficeArt.StaffSpots[role][i];
-                    var img = PixelUI.Pic("Staff" + role + "_" + i, _frame, OfficeArt.Staff(role, i + role), pos.x, pos.y);
-                    img.raycastTarget = false;
-                    img.gameObject.SetActive(false);
-                    _staff[role][i] = img;
-                }
-            }
+            _staffLayer = PixelUI.Rt("StaffLayer", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
             _staffSig = "";
+        }
+
+        void RebuildStaffActors(CompanyRuntimeState s)
+        {
+            foreach (var a in _actors) { if (a.Img != null) Destroy(a.Img.gameObject); if (a.Name != null && a.Name.Img != null) Destroy(a.Name.Img.gameObject); }
+            _actors.Clear();
+            var slot = new int[TeamSystem.RoleCount];
+            foreach (var e in s.Staff)
+            {
+                if (e.Remote) continue;
+                int k = slot[e.Role]++;
+                var spots = OfficeArt.StaffSpots[e.Role];
+                var home = spots[k % spots.Length];
+                var a = new StaffActor { Id = e.Id, Role = e.Role, Home = home, Pos = home };
+                a.Img = PixelUI.Pic("Staff" + e.Id, _staffLayer, OfficeArt.Staff(e.Role, e.Variant), home.x, home.y, true);
+                var relay = a.Img.gameObject.AddComponent<HotspotRelay>();
+                int id = e.Id;
+                relay.Enter = () => { a.Hover = true; if (!_paused) _audio.Hover(); };
+                relay.Exit = () => { a.Hover = false; };
+                relay.Click = () => { if (!_paused && !_leaving && !OverlayBusy) OpenStaffCard(id, null); };
+                Color32 col = e.Role == 0 ? Pal.Cyan : (e.Role == 1 ? Pal.Magenta : Pal.Green);
+                a.Name = PixelUI.Lbl(_staffLayer, "StaffName" + e.Id, e.Name, home.x + OfficeArt.StaffW / 2f, home.y - 10, 1, col, Pal.Ink, null, true);
+                a.Name.Img.enabled = false;
+                _actors.Add(a);
+            }
         }
 
         void UpdateStaff(float t)
         {
-            if (_staff == null) return;
+            if (_staffLayer == null) return;
             var s = GameSession.Company;
-            string sig = s.Engineers + "," + s.Marketers + "," + s.SecurityStaff;
-            bool changed = sig != _staffSig;
-            _staffSig = sig;
-            for (int role = 0; role < TeamSystem.RoleCount; role++)
+            TeamSystem.Ensure(s);
+            var sb = new System.Text.StringBuilder();
+            foreach (var e in s.Staff) sb.Append(e.Id).Append(e.Remote ? 'r' : ',');
+            string sig = sb.ToString();
+            if (sig != _staffSig) { _staffSig = sig; RebuildStaffActors(s); }
+
+            bool busy = _paused || _leaving || _os.IsVisible || _bench.IsVisible;
+            for (int i = 0; i < _actors.Count; i++)
             {
-                int n = TeamSystem.Count(s, role);
-                for (int i = 0; i < TeamSystem.MaxPerRole; i++)
-                {
-                    var img = _staff[role][i];
-                    if (changed) img.gameObject.SetActive(i < n);
-                    if (i >= n) continue;
-                    // hafif nefes alma / sıçrama
-                    var pos = OfficeArt.StaffSpots[role][i];
-                    float ph = t * 2.2f + role * 1.7f + i * 2.3f;
-                    int bob = Mathf.Repeat(ph, 2f) < 0.25f ? -1 : 0;
-                    var rt = img.rectTransform;
-                    var want = new Vector2(pos.x, -(pos.y + bob));
-                    if (rt.anchoredPosition != want) rt.anchoredPosition = want;
-                }
+                var a = _actors[i];
+                // hafif nefes alma / sıçrama
+                float ph = t * 2.2f + a.Id * 1.7f;
+                int bob = Mathf.Repeat(ph, 2f) < 0.25f ? -1 : 0;
+                var want = new Vector2(Mathf.Round(a.Pos.x), -(Mathf.Round(a.Pos.y) + bob));
+                var rt = a.Img.rectTransform;
+                if (rt.anchoredPosition != want) rt.anchoredPosition = want;
+                bool showName = a.Hover && !busy && _staffCard == null;
+                if (a.Name.Img.enabled != showName) a.Name.Img.enabled = showName;
+                if (showName) a.Name.Move(a.Pos.x + OfficeArt.StaffW / 2f, a.Pos.y - 10);
             }
+        }
+
+        /// <summary>T tuşu: sıradaki çalışanın kartını açar.</summary>
+        void CycleStaff()
+        {
+            var s = GameSession.Company;
+            if (s.Staff == null || s.Staff.Count == 0) { ShowToast("NO STAFF YET. HIRE PEOPLE IN THE TEAM APP.", Pal.Grey); return; }
+            _staffCycle = (_staffCycle + 1) % s.Staff.Count;
+            OpenStaffCard(s.Staff[_staffCycle].Id, null);
+        }
+
+        // ---------------- çalışan kartı ----------------
+        RectTransform _staffCard;
+        int _cardId;
+        static readonly Color32 BubbleCol = new Color32(242, 234, 214, 255);
+
+        static List<string> Wrap(string text, int max)
+        {
+            var lines = new List<string>();
+            string cur = "";
+            foreach (var w in (text ?? "").Split(' '))
+            {
+                if (cur.Length > 0 && cur.Length + 1 + w.Length > max) { lines.Add(cur); cur = w; }
+                else cur = cur.Length == 0 ? w : cur + " " + w;
+            }
+            if (cur.Length > 0) lines.Add(cur);
+            return lines;
+        }
+
+        void OpenStaffCard(int id, string speech)
+        {
+            var s = GameSession.Company;
+            var e = TeamSystem.Find(s, id);
+            if (e == null || _leaving) return;
+            if (_staffCard != null) { Destroy(_staffCard.gameObject); _staffCard = null; }
+            if (_eventDlg != null || _exitDlg != null) return;
+            _clock.SetSpeed(GameClock.SpeedPaused);
+            _cardId = id;
+            if (speech == null) speech = TeamSystem.Quote(s, e);
+
+            const int X = 140, Y = 64, W = 360, H = 206;
+            Color32 col = e.Role == 0 ? Pal.Cyan : (e.Role == 1 ? Pal.Magenta : Pal.Green);
+            _staffCard = PixelUI.Rt("StaffCard", _frame, Vector2.zero, new Vector2(PixelUI.RW, PixelUI.RH));
+            var c = _staffCard;
+            PixelUI.Block("Dim", c, 0, 0, PixelUI.RW, PixelUI.RH, new Color32(5, 7, 15, 150), true);
+            PixelUI.Block("Edge", c, X, Y, W, H, Pal.Ink);
+            PixelUI.Block("Border", c, X + 1, Y + 1, W - 2, H - 2, col);
+            PixelUI.Block("Face", c, X + 3, Y + 3, W - 6, H - 6, Pal.Navy0);
+
+            // portre (2x)
+            var pic = PixelUI.Pic("Portrait", c, OfficeArt.Staff(e.Role, e.Variant), X + 14, Y + 14);
+            pic.rectTransform.localScale = new Vector3(2f, 2f, 1f);
+
+            int tx = X + 56;
+            PixelUI.Lbl(c, "Name", e.Name, tx, Y + 10, 2, col, null, Pal.Ink);
+            PixelUI.Lbl(c, "Role", TeamSystem.Names[e.Role] + " - SINCE WEEK " + e.HiredWeek + " - " + TextUtil.Money(TeamSystem.SalaryOf(e)) + "/WK",
+                        tx, Y + 28, 1, Pal.Grey);
+            PixelUI.Lbl(c, "LMor", "MORALE", tx, Y + 42, 1, Pal.TextLight);
+            Color32 mc = TeamSystem.MoodColor(e.Morale);
+            int seg = Mathf.RoundToInt(e.Morale / 10f);
+            for (int i = 0; i < 10; i++)
+                PixelUI.Block("M" + i, c, tx + 42 + i * 9, Y + 43, 7, 7, i < seg ? mc : Pal.Dim);
+            PixelUI.Lbl(c, "MorV", Mathf.RoundToInt(e.Morale) + "%  " + TeamSystem.MoodWord(e.Morale), tx + 136, Y + 42, 1, mc);
+            PixelUI.Lbl(c, "Act", TeamSystem.Activity(s, e), tx, Y + 56, 1, Pal.Amber);
+
+            // konuşma balonu
+            int bx = tx - 4, by = Y + 70, bw = X + W - 12 - bx;
+            PixelUI.Block("BubE", c, bx, by, bw, 34, Pal.Ink);
+            PixelUI.Block("BubF", c, bx + 1, by + 1, bw - 2, 32, BubbleCol);
+            PixelUI.Block("BubT", c, bx - 4, by + 8, 5, 5, BubbleCol);
+            var lines = Wrap("\"" + speech + "\"", (bw - 10) / PixelFont.Advance);
+            for (int i = 0; i < lines.Count && i < 2; i++)
+                PixelUI.Lbl(c, "Say" + i, lines[i], bx + 5, by + 6 + i * 12, 1, Pal.Ink);
+
+            // eylemler
+            int y1 = Y + 114, y2 = Y + 138, bx0 = X + 12;
+            var talk = PixelUI.Button(c, "Talk", bx0, y1, 104, 18, "TALK", () => StaffAct(0), _audio, Navigation.Mode.Automatic);
+            talk.interactable = TeamSystem.CanTalk(s, e); talk.Refresh();
+            string coffeeLbl = TeamSystem.HasCoffeeMachine(s) ? "COFFEE " + TextUtil.Money(TeamSystem.CoffeeCost) : "NO COFFEE MACHINE";
+            var coffee = PixelUI.Button(c, "Coffee", bx0 + 112, y1, 112, 18, coffeeLbl, () => StaffAct(1), _audio, Navigation.Mode.Automatic);
+            coffee.interactable = TeamSystem.CanCoffee(s, e); coffee.Refresh();
+            var bonus = PixelUI.Button(c, "Bonus", bx0 + 232, y1, 104, 18, "BONUS " + TextUtil.Money(TeamSystem.BonusCost(e)), () => StaffAct(2), _audio, Navigation.Mode.Automatic);
+            bonus.interactable = TeamSystem.CanBonus(s, e); bonus.Refresh();
+
+            int wait = TeamSystem.AbilityWaitWeeks(s, e);
+            string abl = TeamSystem.AbilityNames[e.Role] + (wait > 0 ? " (" + wait + "W)" : "");
+            var ab = PixelUI.Button(c, "Ability", bx0, y2, 140, 18, abl, () => StaffAct(3), _audio, Navigation.Mode.Automatic);
+            ab.interactable = TeamSystem.CanUseAbility(s, e); ab.Refresh();
+            var party = PixelUI.Button(c, "Party", bx0 + 148, y2, 112, 18, "PARTY " + TextUtil.Money(TeamSystem.PartyCost(s)), () => StaffAct(4), _audio, Navigation.Mode.Automatic);
+            party.interactable = TeamSystem.CanParty(s); party.Refresh();
+            PixelUI.Button(c, "Fire", bx0 + 268, y2, 68, 18, "LET GO", () => StaffAct(5), _audio, Navigation.Mode.Automatic);
+
+            string note = TeamSystem.AbilityBlurbs[e.Role];
+            if (e.Role == TeamSystem.Engineer) note += " (" + s.HintTokens + " READY)";
+            if (e.Morale < 30f) note = "TOO BURNED OUT TO USE THEIR SKILL. CHEER THEM UP FIRST.";
+            PixelUI.Lbl(c, "Note", note, bx0, Y + 162, 1, Pal.Grey);
+            PixelUI.Lbl(c, "Keys", "T: NEXT PERSON   ESC: CLOSE", bx0, Y + 184, 1, Pal.Dim);
+            PixelUI.Button(c, "Close", X + W - 84, Y + 180, 72, 16, "CLOSE", CloseStaffCard, _audio, Navigation.Mode.Automatic);
+            PixelUI.SelectSilently(talk.interactable ? talk : ab);
+        }
+
+        void StaffAct(int what)
+        {
+            var s = GameSession.Company;
+            var e = TeamSystem.Find(s, _cardId);
+            if (e == null) { CloseStaffCard(); return; }
+            string msg = null;
+            switch (what)
+            {
+                case 0: msg = TeamSystem.Talk(s, e); break;
+                case 1: msg = TeamSystem.Coffee(s, e); break;
+                case 2: msg = TeamSystem.Bonus(s, e); break;
+                case 3: msg = TeamSystem.UseAbility(s, EconomyConfigSO.Active, e); break;
+                case 4: msg = TeamSystem.Party(s); break;
+                case 5:
+                    string who = e.Name;
+                    TeamSystem.FireEmployee(s, e);
+                    GameSession.SaveCompany();
+                    CloseStaffCard();
+                    _audio.Back();
+                    ShowToast(who + " WAS LET GO. THE TEAM IS A LITTLE NERVOUS NOW.", Pal.Amber);
+                    return;
+            }
+            if (msg == null) { _audio.Error(); return; }
+            GameSession.SaveCompany();
+            _audio.Boot();
+            OpenStaffCard(e.Id, msg);
+        }
+
+        void CloseStaffCard()
+        {
+            if (_staffCard == null) return;
+            Destroy(_staffCard.gameObject);
+            _staffCard = null;
         }
 
         static Sprite ScreenSprite(Texture2D t)
@@ -440,7 +598,7 @@ void BuildHud()
                                            OpenEventDialog, _audio, Navigation.Mode.None);
             }
             var e = GameEvents.Pending(s);
-            bool show = e != null && !s.GameOver && !_os.IsVisible && !_bench.IsOpen && !_paused && !_leaving && _eventDlg == null && _exitDlg == null;
+            bool show = e != null && !s.GameOver && !_os.IsVisible && !_bench.IsOpen && !_paused && !_leaving && _eventDlg == null && _exitDlg == null && _staffCard == null;
             if (_btnEvent.gameObject.activeSelf != show) _btnEvent.gameObject.SetActive(show);
             if (show)
             {
@@ -994,6 +1152,14 @@ void OnWeekAdvanced(WeekReport r)
 #endif
             if (_leaving || _endPanel != null) return;
             if (_exitDlg != null) { if (esc) DeclineExit(); return; }
+            if (_staffCard != null)
+            {
+#if ENABLE_INPUT_SYSTEM
+                if (kb != null && kb.tKey.wasPressedThisFrame) { CycleStaff(); return; }
+#endif
+                if (esc) { _audio.Back(); CloseStaffCard(); }
+                return;
+            }
             if (_os.IsOpen && !_paused && FakeItTillYouCrash.OS.OsApp.KeyboardCaptured)
             {
                 // bir uygulamanın metin alanı yazım alıyor: sadece ESC (yazımı bırak) çalışır
@@ -1026,6 +1192,7 @@ void OnWeekAdvanced(WeekReport r)
             if (kb != null && kb.pKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) GoPitch();
             if (kb != null && kb.oKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) OpenExitDialog();
             if (kb != null && kb.eKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen) OpenEventDialog();
+            if (kb != null && kb.tKey.wasPressedThisFrame && !_os.IsOpen && !_bench.IsOpen && _eventDlg == null && _exitDlg == null) CycleStaff();
 #endif
         }
     

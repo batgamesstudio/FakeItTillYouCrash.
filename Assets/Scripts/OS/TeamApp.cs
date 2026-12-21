@@ -36,7 +36,7 @@ namespace FakeItTillYouCrash.OS
             _w = w; _audio = audio;
             L(c, "YOUR TEAM", 6, 2, Pal.Amber);
             _cash = L(c, " ", 0, 2, Pal.Green);
-            L(c, "MAX 3 PER ROLE. HIRING FEE = 2 WEEKS OF SALARY.", 6, 14, Pal.Grey);
+            L(c, "FEE = 2 WEEKS PAY. CLICK STAFF IN THE OFFICE (T) TO TALK", 6, 14, Pal.Grey);
             Line(c, 26, w);
             _rows = PixelUI.Rt("Rows", c, Vector2.zero, new Vector2(w, h));
             Line(c, RowY + 3 * RowH, w);
@@ -64,7 +64,8 @@ namespace FakeItTillYouCrash.OS
             _pay.Set("PAYROLL " + TextUtil.Money(TeamSystem.WeeklySalaries(s)) + "/WEEK   LAST WEEK PROFIT " + TextUtil.Money(profit));
             PixelUI.Recolor(_pay, profit < 0 ? Pal.Red : Pal.TextLight);
 
-            string sig = s.Engineers + "," + s.Marketers + "," + s.SecurityStaff + ","
+            TeamSystem.Ensure(s);
+            string sig = s.Engineers + "," + s.Marketers + "," + s.SecurityStaff + "," + Mathf.RoundToInt(TeamSystem.AverageMorale(s, -1)) + ","
                          + (TeamSystem.CanHire(s, 0) ? 1 : 0) + (TeamSystem.CanHire(s, 1) ? 1 : 0) + (TeamSystem.CanHire(s, 2) ? 1 : 0);
             if (sig == _sig) return;
             _sig = sig;
@@ -91,7 +92,8 @@ namespace FakeItTillYouCrash.OS
                 }
 
                 L(_rows, TeamSystem.Names[role] + "  " + n + "/" + TeamSystem.MaxPerRole, 64, y, col);
-                L(_rows, TextUtil.Money(TeamSystem.Salary[role]) + "/WEEK EACH", 64, y + 12, Pal.Grey);
+                string mor = n > 0 ? "  MORALE " + Mathf.RoundToInt(TeamSystem.AverageMorale(s, role)) + "%" : "";
+                L(_rows, TextUtil.Money(TeamSystem.Salary[role]) + "/WEEK EACH" + mor, 64, y + 12, n > 0 ? TeamSystem.MoodColor(TeamSystem.AverageMorale(s, role)) : Pal.Grey);
                 L(_rows, TeamSystem.Effects[role], 64, y + 24, Pal.TextLight);
 
                 int r = role;

@@ -93,7 +93,7 @@ namespace FakeItTillYouCrash.Core
                 LabelA = "COUNTER-OFFER", LabelB = "LET THEM GO",
                 CostA = s => 6000, CostB = s => 0,
                 ApplyA = s => "THEY STAYED. LOYALTY (AND MONEY) WINS.",
-                ApplyB = s => { if (s.Engineers > 0) s.Engineers--; return "YOUR ENGINEER LEFT FOR TITANCORE."; },
+                ApplyB = s => { var l = TeamSystem.OfRole(s, TeamSystem.Engineer); if (l.Count > 0) TeamSystem.Leave(s, l[0]); return "YOUR ENGINEER LEFT FOR TITANCORE."; },
                 Eligible = s => s.Engineers > 0
             },
             new GameEventDef

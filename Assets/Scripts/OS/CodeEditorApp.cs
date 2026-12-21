@@ -106,8 +106,26 @@ namespace FakeItTillYouCrash.OS
             {
                 if (_pz == null || _mode != Mode.Puzzle || _pzModule != s.ModulesShipped || _solved) NewPuzzle(Mode.Puzzle);
                 else if (rebuild) Rebuild();
+                TryHint();
             }
             else SetDone();
+        }
+
+        /// <summary>Mühendis yeteneği: bekleyen ipucu varsa bir boşluğu doğru seçenekle doldurur.</summary>
+        void TryHint()
+        {
+            var s = GameSession.Company;
+            if (_mode != Mode.Puzzle || _pz == null || _solved || _aiRunning || s.HintTokens <= 0) return;
+            foreach (var b in _pz.Blanks)
+            {
+                if (b.Choice == b.Answer) continue;
+                TeamSystem.ConsumeHint(s);
+                b.Choice = b.Answer;
+                GameSession.SaveCompany();
+                if (_c != null) Rebuild();
+                if (Toast != null) Toast(TeamSystem.HintGiver(s) + ": I FILLED ONE CODE BLANK FOR YOU.", Pal.Cyan);
+                return;
+            }
         }
 
         void NewPuzzle(Mode mode)
