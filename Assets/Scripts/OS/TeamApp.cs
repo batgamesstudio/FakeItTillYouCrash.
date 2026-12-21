@@ -41,7 +41,7 @@ namespace FakeItTillYouCrash.OS
             _rows = PixelUI.Rt("Rows", c, Vector2.zero, new Vector2(w, h));
             Line(c, RowY + 3 * RowH, w);
             _pay = L(c, " ", 6, RowY + 3 * RowH + 5, Pal.TextLight);
-            L(c, "UNPAID SALARIES = PEOPLE QUIT.", 6, RowY + 3 * RowH + 17, Pal.Dim);
+            L(c, "HIRE WHEN YOU ARE PROFITABLE. UNPAID SALARIES = PEOPLE QUIT.", 6, RowY + 3 * RowH + 17, Pal.Dim);
             _sig = "";
             _next = 0f;
             Refresh();
@@ -60,7 +60,9 @@ namespace FakeItTillYouCrash.OS
             _cash.Set("CASH " + TextUtil.Money(s.Cash));
             PixelUI.Recolor(_cash, s.Cash < 0 ? Pal.Red : Pal.Green);
             _cash.Move(_w - 6 - _cash.Width, 2);
-            _pay.Set("PAYROLL " + TextUtil.Money(TeamSystem.WeeklySalaries(s)) + "/WEEK   HEADCOUNT " + TeamSystem.Headcount(s) + "/9");
+            double profit = s.LastRevenue - s.LastExpenses;
+            _pay.Set("PAYROLL " + TextUtil.Money(TeamSystem.WeeklySalaries(s)) + "/WEEK   LAST WEEK PROFIT " + TextUtil.Money(profit));
+            PixelUI.Recolor(_pay, profit < 0 ? Pal.Red : Pal.TextLight);
 
             string sig = s.Engineers + "," + s.Marketers + "," + s.SecurityStaff + ","
                          + (TeamSystem.CanHire(s, 0) ? 1 : 0) + (TeamSystem.CanHire(s, 1) ? 1 : 0) + (TeamSystem.CanHire(s, 2) ? 1 : 0);

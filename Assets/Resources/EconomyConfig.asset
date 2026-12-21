@@ -24,7 +24,7 @@ MonoBehaviour:
   baseWeeklyCosts: 1500
   serverCostPer1000Users: 60
   baseOrganicUsers: 24
-  organicGrowthPct: 0.008
+  organicGrowthPct: 0.005
   churnPct: 0.02
   stabilityBaseline: 80
   debtStabilityPenalty: 0.5
@@ -35,14 +35,14 @@ MonoBehaviour:
   patchTimeLimit: 15
   patchDebtRelief: 15
   patchStabilityBonus: 5
-  marketingUsersPer1k: 70
+  marketingUsersPer1k: 50
   backlashStabilityThreshold: 50
   backlashRepLoss: 20
   backlashChurnPct: 0.1
   campaignRepGain: 2
   marketSize: 40000
-  migrationRate: 0.06
-  rivalCaptureRate: 0.03
+  migrationRate: 0.025
+  rivalCaptureRate: 0.02
   rivalChurnPct: 0.005
   creditInterestWeekly: 0.015
   crisisWeeklyChance: 0.03

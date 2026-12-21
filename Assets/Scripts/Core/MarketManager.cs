@@ -40,6 +40,18 @@ namespace FakeItTillYouCrash.Core
             if (s.PeakShare < Share(s)) s.PeakShare = Share(s);
         }
 
+        /// <summary>
+        /// Rakibin karşılığı: oyuncu ürün puanında öne geçtikçe kasası olan rakipler Ar-Ge'yi hızlandırır
+        /// (en çok x2.5). Böylece yarış sonuna kadar başa baş kalır.
+        /// </summary>
+        public static float Response(CompanyRuntimeState s, RivalState r)
+        {
+            if (r.Cash <= 0) return 1f;
+            float rs = Mathf.Max(1f, RivalScore(r));
+            float lead = s.ProductScore / rs - 1f;
+            return 1f + Mathf.Clamp(lead, 0f, 3f) * 0.5f;
+        }
+
         /// <summary>Geç giren rakiplerin pazara giriş haftası (zorluğa göre kaydırılır).</summary>
         public static int EntryWeek(CompanyRuntimeState s, RivalCompanySO so)
         {
@@ -224,7 +236,7 @@ namespace FakeItTillYouCrash.Core
                         CrisisPosts[Random.Range(0, CrisisPosts.Length)].Replace("{RIVAL}", so.displayName), -1);
                 }
 
-                r.Progress += Difficulty.RivalSpeed(s.Difficulty) / Mathf.Max(1f, so.weeksPerFeature) * Random.Range(0.7f, 1.3f);
+                r.Progress += Difficulty.RivalSpeed(s.Difficulty) * Response(s, r) / Mathf.Max(1f, so.weeksPerFeature) * Random.Range(0.7f, 1.3f);
                 if (r.Progress >= 1f)
                 {
                     r.Progress -= 1f;
@@ -401,8 +413,8 @@ namespace FakeItTillYouCrash.Core
             return System.Math.Round(raw / 100.0) * 100.0;
         }
 
-        public static int AcquisitionUsers(RivalState r) { return Mathf.RoundToInt(r.Users * 0.8f); }
-        public static int AcquisitionFeatures(RivalState r) { return Mathf.CeilToInt(r.Features / 2f); }
+        public static int AcquisitionUsers(RivalState r) { return Mathf.RoundToInt(r.Users * 0.7f); }
+        public static int AcquisitionFeatures(RivalState r) { return Mathf.CeilToInt(r.Features / 4f); }
 
         public static bool CanAcquire(CompanyRuntimeState s, RivalState r)
         {

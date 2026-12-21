@@ -36,7 +36,7 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("İtibar 50 ve kararlılık 100 iken haftalık yeni kullanıcı.")]
         public float baseOrganicUsers = 24f;
         [Tooltip("Mevcut kullanıcıların haftalık tavsiye oranı.")]
-        public float organicGrowthPct = 0.008f;
+        public float organicGrowthPct = 0.005f;
         [Tooltip("Kararlılık 0 iken haftalık kayıp oranının yarısı.")]
         public float churnPct = 0.02f;
 
@@ -63,7 +63,7 @@ namespace FakeItTillYouCrash.Core
 
         [Header("Marketing (GDD 4.4)")]
         [Tooltip("1.000 $ kampanya, uyumlu kitle, itibar 50 ve kararlılık 100 iken gelen yeni kullanıcı.")]
-        public float marketingUsersPer1k = 70f;
+        public float marketingUsersPer1k = 50f;
         [Tooltip("Kararlılık bunun altındayken reklam linci (backlash) riski başlar.")]
         public float backlashStabilityThreshold = 50f;
         [Tooltip("Linte kaybedilen itibar (5.000 $ kampanyada bunun 1.5 katı).")]
@@ -77,9 +77,9 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("Pazardaki toplam potansiyel kullanıcı (= %100).")]
         public int marketSize = 40000;
         [Tooltip("Haftalık göç hızı: puan farkı büyükken kullanıcıların bu oranına kadar daha iyi ürüne geçer.")]
-        [Range(0, 0.5f)] public float migrationRate = 0.06f;
+        [Range(0, 0.5f)] public float migrationRate = 0.025f;
         [Tooltip("Her hafta sahipsiz havuzdan dağıtılan oran (oyuncu + rakipler, çekiciliğe göre).")]
-        [Range(0, 0.2f)] public float rivalCaptureRate = 0.03f;
+        [Range(0, 0.2f)] public float rivalCaptureRate = 0.02f;
         [Tooltip("Rakiplerin haftalık doğal kullanıcı kaybı (sahipsiz havuza döner).")]
         [Range(0, 0.1f)] public float rivalChurnPct = 0.005f;
 
