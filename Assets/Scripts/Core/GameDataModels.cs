@@ -144,6 +144,7 @@ namespace FakeItTillYouCrash.Core
         public string NewIncident;           // bu hafta sonunda yeni kritik hata çıktıysa kodu
         public bool CampaignRan, Backlash;
         public bool TeamFeature;
+        public string NewRival;              // bu hafta pazara giren rakip (varsa)
         public int CampaignUsers, BacklashLostUsers;
         public float ShareBefore, ShareAfter;
         public int MigrationNet;             // rakiplerle net kullanıcı alışverişi
@@ -233,6 +234,8 @@ namespace FakeItTillYouCrash.Core
             TeamSystem.ResolveWeek(s, cfg, r);
             // sosyal medya kampanyası + haftalık akış gönderileri
             MarketingSystem.ResolveWeek(s, cfg, GameSession.Project, r);
+            // oyun ortasında yeni rakip girebilir
+            MarketManager.CheckEntrants(s, r);
             // pazar havuzu: rakipler + haftalık göç
             MarketManager.ResolveWeek(s, cfg, GameSession.Project, r, before);
             // pazar payı eşiği geçildiyse yatırımcı kapıyı çalar

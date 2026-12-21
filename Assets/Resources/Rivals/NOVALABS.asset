@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a05690958bc76074ba7a311489064d19, type: 3}
+  m_Name: NOVALABS
+  m_EditorClassIdentifier: Assembly-CSharp::FakeItTillYouCrash.Core.RivalCompanySO
+  id: NOVALABS
+  displayName: NOVA LABS
+  handle: NOVA_LABS
+  trait: VC-FUNDED COPYCAT
+  color:
+    serializedVersion: 2
+    rgba: 4294932640
+  order: 4
+  startShare: 6
+  startFeatures: 0
+  startStability: 75
+  reputation: 65
+  weeksPerFeature: 3
+  shipStabilityHit: 4
+  stabilityTarget: 76
+  startCash: 1500000
+  revenuePerUser: 1
+  weeklyCosts: 25000
+  costPer1kUsers: 90
+  adSpend: 8000
+  debtLimit: 60000
+  immuneToBankruptcy: 0
+  crisisChance: 0.05
+  acquisitionDebt: 10
+  shipPosts:
+  - VERSION {V} IS LIVE. WE SHIP FASTER THAN YOU CAN READ THIS.
+  - ANOTHER FEATURE. INSPIRED BY... NOBODY. TOTALLY ORIGINAL.
+  overtakenPosts:
+  - '{NAME} WAS LUCKY. OUR INVESTORS SAY WE ARE STILL WINNING.'
+  - WE ARE PIVOTING AWAY FROM COMPETING WITH {NAME}. FOR NOW.
+  entryWeek: 32
+  entryPost: WE JUST RAISED $1.5M TO DISRUPT THIS MARKET. EVERYONE ELSE IS DINOSAURS.
+    #BLITZSCALING

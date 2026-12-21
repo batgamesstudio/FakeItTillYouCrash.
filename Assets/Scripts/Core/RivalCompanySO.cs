@@ -60,6 +60,12 @@ namespace FakeItTillYouCrash.Core
         [Tooltip("Oyuncu bu şirketi geçince atılan gönderiler. {NAME} = oyuncunun ürünü.")]
         public string[] overtakenPosts = new string[0];
 
+        [Header("Late entry")]
+        [Tooltip("0 = oyunun başından beri pazarda. >0 = bu haftada pazara girer (ZOR: daha erken, KOLAY: daha geç).")]
+        public int entryWeek = 0;
+        [Tooltip("Pazara girerken FEEDR'a atılan gönderi.")]
+        public string entryPost = "";
+
         static List<RivalCompanySO> _all;
 
         /// <summary>Tüm rakipler (sıralı). Resources/Rivals boşsa varsayılanlar.</summary>
@@ -89,6 +95,10 @@ namespace FakeItTillYouCrash.Core
             Money(list[1], 60000, 2500, 2000, 30000, 0.12f, 20f, false);   // HypeAI: AI kodu, sık çöker
             Money(list[2], 400000, 3500, 500, 200000, 0.02f, 5f, false);   // LegacyTech: zengin, hantal
             Money(list[3], 2000000, 5000, 3000, 1000000, 0.015f, 0f, true); // TitanCore: yıkılmaz
+            Money(list[4], 1500000, 25000, 8000, 60000, 0.05f, 10f, false); // NovaLabs: VC parası yakar
+            list[4].revenuePerUser = 1.0f; list[4].costPer1kUsers = 90f;
+            list[4].entryWeek = 32;
+            list[4].entryPost = "WE JUST RAISED $1.5M TO DISRUPT THIS MARKET. EVERYONE ELSE IS DINOSAURS. #BLITZSCALING";
             return list;
         }
 
@@ -126,7 +136,13 @@ namespace FakeItTillYouCrash.Core
                      new[] { "TITANCORE {V}.0 - THE ONLY PLATFORM YOU WILL EVER NEED.",
                              "ANOTHER RECORD QUARTER. ANOTHER FEATURE. YOU ARE WELCOME." },
                      new[] { "WE HAVE NOTICED {NAME}. WE NOTICE EVERYTHING.",
-                             "INTERESTING LITTLE STARTUP, {NAME}. HOW MUCH WOULD IT COST?" })
+                             "INTERESTING LITTLE STARTUP, {NAME}. HOW MUCH WOULD IT COST?" }),
+                Make("NOVALABS", "NOVA LABS", "NOVA_LABS", "VC-FUNDED COPYCAT", new Color32(160, 120, 255, 255), 4,
+                     6f, 0, 75f, 65f, 3f, 4f, 76f,
+                     new[] { "VERSION {V} IS LIVE. WE SHIP FASTER THAN YOU CAN READ THIS.",
+                             "ANOTHER FEATURE. INSPIRED BY... NOBODY. TOTALLY ORIGINAL." },
+                     new[] { "{NAME} WAS LUCKY. OUR INVESTORS SAY WE ARE STILL WINNING.",
+                             "WE ARE PIVOTING AWAY FROM COMPETING WITH {NAME}. FOR NOW." })
             };
         }
 

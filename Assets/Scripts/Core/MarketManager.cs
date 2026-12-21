@@ -24,7 +24,7 @@ namespace FakeItTillYouCrash.Core
             if (s.Rivals.Count == 0)
             {
                 foreach (var so in RivalCompanySO.All)
-                    s.Rivals.Add(new RivalState
+                    if (so.entryWeek <= 0) s.Rivals.Add(new RivalState
                     {
                         Id = so.id,
                         Users = Mathf.RoundToInt(so.startShare / 100f * s.MarketSize),
@@ -38,6 +38,50 @@ namespace FakeItTillYouCrash.Core
             if (s.ShareHistory == null) s.ShareHistory = new List<float>();
             Normalize(s);
             if (s.PeakShare < Share(s)) s.PeakShare = Share(s);
+        }
+
+        /// <summary>Geç giren rakiplerin pazara giriş haftası (zorluğa göre kaydırılır).</summary>
+        public static int EntryWeek(CompanyRuntimeState s, RivalCompanySO so)
+        {
+            float k = s.Difficulty == Difficulty.Hard ? 0.8f : (s.Difficulty == Difficulty.Easy ? 1.25f : 1f);
+            return Mathf.RoundToInt(so.entryWeek * k);
+        }
+
+        /// <summary>Oyun ortasında yeni rakip: sahipsiz havuzdan, eksik kalırsa diğer rakiplerden pay alır.</summary>
+        public static void CheckEntrants(CompanyRuntimeState s, WeekReport rep)
+        {
+            foreach (var so in RivalCompanySO.All)
+            {
+                if (so.entryWeek <= 0 || FindRival(s, so.id) != null || s.Week < EntryWeek(s, so)) continue;
+                int target = Mathf.RoundToInt(so.startShare / 100f * s.MarketSize);
+                int take = Mathf.Min(target, Mathf.Max(0, Unclaimed(s)));
+                int rest = target - take;
+                int pool = 0, feats = 0, n = 0;
+                foreach (var r in s.Rivals) if (Active(r)) { pool += r.Users; feats += r.Features; n++; }
+                if (rest > 0 && pool > 0)
+                    foreach (var r in s.Rivals)
+                    {
+                        if (!Active(r)) continue;
+                        int t = Mathf.Min(r.Users, Mathf.RoundToInt(rest * (float)r.Users / pool));
+                        r.Users -= t;
+                        take += t;
+                    }
+                // kopyacı: pazardaki ortalama özellik sayısıyla başlar
+                int avg = n > 0 ? Mathf.RoundToInt((float)feats / n) : so.startFeatures;
+                var nr = new RivalState
+                {
+                    Id = so.id, Users = take, Features = Mathf.Max(so.startFeatures, avg),
+                    Stability = so.startStability, Cash = so.startCash, Progress = Random.value
+                };
+                nr.PlayerAhead = PlayerAttract(s) > RivalAttract(nr);
+                s.Rivals.Add(nr);
+                if (rep != null)
+                {
+                    rep.NewRival = so.displayName;
+                    rep.AddNews("NEW RIVAL! " + so.displayName + " ENTERS THE MARKET WITH " + TextUtil.Money(so.startCash) + " OF VC MONEY.", -1);
+                }
+                MarketingSystem.AddPost(s, "@" + so.handle, string.IsNullOrEmpty(so.entryPost) ? "HELLO WORLD. WE ARE HERE TO WIN." : so.entryPost, 2);
+            }
         }
 
         // ------------------------------------------------------------------ sorgular
@@ -309,7 +353,9 @@ namespace FakeItTillYouCrash.Core
             {
                 var so = RivalCompanySO.Find(r.Id);
                 if (so == null || !Active(r) || so.immuneToBankruptcy) continue;
-                bool distressed = Share(s, r) < BankruptcyShare || r.Cash < -so.debtLimit;
+                // geç giren VC destekli rakip, kasası dolu olduğu sürece düşük payla iflas etmez
+                bool lowShare = Share(s, r) < BankruptcyShare && !(so.entryWeek > 0 && r.Cash > 0);
+                bool distressed = lowShare || r.Cash < -so.debtLimit;
                 if (!distressed) { r.DistressWeeks = 0; continue; }
                 r.DistressWeeks++;
                 if (r.DistressWeeks == 1)

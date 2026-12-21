@@ -17,11 +17,11 @@ namespace FakeItTillYouCrash.OS
         public override string Label { get { return "DEALS"; } }
         public override string IconRows { get { return IconDeals; } }
         public override Color32 IconColor { get { return Pal.Cyan; } }
-        public override Vector2Int Size { get { return new Vector2Int(400, 256); } }
+        public override Vector2Int Size { get { return new Vector2Int(400, 290); } }
 
         public const string IconDeals = "...###.../..#...#../#########/#.......#/#...#...#/#########/#.......#/#.......#/#########";
 
-        const int RowY = 32, RowH = 44;
+        const int RowY = 32, RowH = 44, MaxRows = 5;
 
         RectTransform _c, _rows;
         ChipAudio _audio;
@@ -41,8 +41,8 @@ namespace FakeItTillYouCrash.OS
             L(c, "BUY RIVALS WITH UNDER 5% SHARE OR DEEP IN DEBT.", 6, 14, Pal.Grey);
             Line(c, 26, w);
             _rows = PixelUI.Rt("Rows", c, Vector2.zero, new Vector2(w, h));
-            Line(c, RowY + 4 * RowH + 2, w);
-            L(c, "WAIT TOO LONG AND TITANCORE BUYS THEM INSTEAD.", 6, RowY + 4 * RowH + 7, Pal.Dim);
+            Line(c, RowY + MaxRows * RowH + 2, w);
+            L(c, "WAIT TOO LONG AND TITANCORE BUYS THEM INSTEAD.", 6, RowY + MaxRows * RowH + 7, Pal.Dim);
             _sig = "";
             _confirmId = "";
             _next = 0f;
@@ -87,7 +87,7 @@ namespace FakeItTillYouCrash.OS
             foreach (Transform ch in _rows) list.Add(ch.gameObject);
             foreach (var g in list) Object.Destroy(g);
 
-            for (int i = 0; i < s.Rivals.Count && i < 4; i++)
+            for (int i = 0; i < s.Rivals.Count && i < MaxRows; i++)
             {
                 var r = s.Rivals[i];
                 var so = RivalCompanySO.Find(r.Id);

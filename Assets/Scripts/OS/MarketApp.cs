@@ -16,11 +16,11 @@ namespace FakeItTillYouCrash.OS
         public override string Label { get { return "MARKET"; } }
         public override string IconRows { get { return IconMarket; } }
         public override Color32 IconColor { get { return Pal.Amber; } }
-        public override Vector2Int Size { get { return new Vector2Int(430, 254); } }
+        public override Vector2Int Size { get { return new Vector2Int(430, 267); } }
 
-        const int Rows = 6, RowY = 44, RowStep = 13;
+        const int Rows = 7, RowY = 44, RowStep = 13, Dy = 13;   // Dy: 5. rakip için alt bölüm kaydı
         const int ColName = 20, ColShare = 132, ColWeek = 172, ColScore = 218, ColVs = 266, ColTrait = 278;
-        const int Hist = 26, ChartX = 6, ChartTop = 142, ChartH = 48, HBarW = 6;
+        const int Hist = 26, ChartX = 6, ChartTop = 142 + 13, ChartH = 48, HBarW = 6;
 
         int _w;
         int _barX, _barW;
@@ -72,7 +72,7 @@ namespace FakeItTillYouCrash.OS
             Line(c, RowY + Rows * RowStep + 2, w);
 
             // pay geçmişi
-            L(c, "YOUR SHARE, LAST 26 WEEKS", 6, 128, Pal.Grey);
+            L(c, "YOUR SHARE, LAST 26 WEEKS", 6, 128 + Dy, Pal.Grey);
             PixelUI.Block("HistBase", c, ChartX, ChartTop + ChartH, Hist * (HBarW + 1) - 1, 1, Pal.Dim);
             _hist = new Image[Hist];
             for (int i = 0; i < Hist; i++)
@@ -82,16 +82,16 @@ namespace FakeItTillYouCrash.OS
 
             // sağ panel
             const int px = 226;
-            PixelUI.Block("Sep", c, px - 8, 128, 1, 78, Pal.Dim);
-            L(c, "PRODUCT SCORE (FEATURES X STAB.)", px, 128, Pal.Grey);
-            _scoreLine = L(c, " ", px, 141, Pal.White);
-            _rank = L(c, " ", px, 154, Pal.White);
-            _target = L(c, " ", px, 167, Pal.Grey);
-            _targetName = L(c, " ", px, 179, Pal.Amber);
-            _flow = L(c, " ", px, 194, Pal.Grey);
+            PixelUI.Block("Sep", c, px - 8, 128 + Dy, 1, 78, Pal.Dim);
+            L(c, "PRODUCT SCORE (FEATURES X STAB.)", px, 128 + Dy, Pal.Grey);
+            _scoreLine = L(c, " ", px, 141 + Dy, Pal.White);
+            _rank = L(c, " ", px, 154 + Dy, Pal.White);
+            _target = L(c, " ", px, 167 + Dy, Pal.Grey);
+            _targetName = L(c, " ", px, 179 + Dy, Pal.Amber);
+            _flow = L(c, " ", px, 194 + Dy, Pal.Grey);
 
-            Line(c, 210, w);
-            L(c, "EACH WEEK USERS SWITCH TO PRODUCTS WITH A HIGHER SCORE.", 6, 215, Pal.Dim);
+            Line(c, 210 + Dy, w);
+            L(c, "EACH WEEK USERS SWITCH TO PRODUCTS WITH A HIGHER SCORE.", 6, 215 + Dy, Pal.Dim);
 
             _next = 0f;
             Refresh();
