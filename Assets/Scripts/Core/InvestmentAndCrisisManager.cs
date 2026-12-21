@@ -155,7 +155,7 @@ namespace FakeItTillYouCrash.Core
                 }
             }
             else if (s.Week >= cfg.crisisMinWeek && (s.LastCrisisWeek == 0 || s.Week - s.LastCrisisWeek >= cfg.crisisCooldownWeeks)
-                     && Random.value < cfg.crisisWeeklyChance)
+                     && Random.value < cfg.crisisWeeklyChance * Difficulty.CrisisMult(s.Difficulty))
             {
                 s.EconCrisisWeeks = Random.Range(cfg.crisisMinWeeks, cfg.crisisMaxWeeks + 1);
                 s.EconCrises++;

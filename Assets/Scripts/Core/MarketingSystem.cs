@@ -54,6 +54,8 @@ namespace FakeItTillYouCrash.Core
                     * Mathf.Clamp(s.Reputation / 50f, 0.3f, 2f)
                     * (0.4f + 0.6f * stab01);
             if (s.HasIncident) k *= 0.5f;   // kapalı sunucuya reklam
+            // doygunluk: pazarın büyük kısmı zaten sende ise reklam daha az yeni insana ulaşır
+            k *= Mathf.Clamp(1f - MarketManager.Share(s) / 100f, 0.25f, 1f);
             return Mathf.Max(0, Mathf.RoundToInt(k));
         }
 

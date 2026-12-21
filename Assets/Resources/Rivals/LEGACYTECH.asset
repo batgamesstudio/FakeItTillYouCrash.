@@ -24,7 +24,7 @@ MonoBehaviour:
   startFeatures: 4
   startStability: 88
   reputation: 55
-  weeksPerFeature: 9
+  weeksPerFeature: 7
   shipStabilityHit: 2
   stabilityTarget: 90
   startCash: 400000

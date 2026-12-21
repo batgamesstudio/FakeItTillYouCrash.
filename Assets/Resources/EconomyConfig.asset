@@ -12,19 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9c6f6fc550595b64794d801924141765, type: 3}
   m_Name: EconomyConfig
   m_EditorClassIdentifier: Assembly-CSharp::FakeItTillYouCrash.Core.EconomyConfigSO
-  startingCash: 25000
-  creditLimit: 10000
+  startingCash: 40000
+  creditLimit: 15000
   startingUsers: 50
   startingStability: 70
   startingReputation: 50
   startingFeatures: 1
-  secondsPerWeek: 20
+  secondsPerWeek: 30
   fastSpeed: 3
   weeklyRevenuePerUser: 1.5
   baseWeeklyCosts: 1500
   serverCostPer1000Users: 60
-  baseOrganicUsers: 12
-  organicGrowthPct: 0.01
+  baseOrganicUsers: 24
+  organicGrowthPct: 0.008
   churnPct: 0.02
   stabilityBaseline: 80
   debtStabilityPenalty: 0.5
@@ -40,8 +40,8 @@ MonoBehaviour:
   backlashRepLoss: 20
   backlashChurnPct: 0.1
   campaignRepGain: 2
-  marketSize: 20000
-  migrationRate: 0.1
+  marketSize: 40000
+  migrationRate: 0.06
   rivalCaptureRate: 0.03
   rivalChurnPct: 0.005
   creditInterestWeekly: 0.015

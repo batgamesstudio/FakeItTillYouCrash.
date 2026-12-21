@@ -118,6 +118,10 @@ namespace FakeItTillYouCrash.ProjectSetup
         PText _stepLbl1, _stepLbl2;
         int _step = 1;
         Image[] _hypeSegs;
+        PixelButton[] _diffCards;
+        Sprite[] _diffOrigN, _diffOrigH;
+        Sprite _diffSelN, _diffSelH;
+        int _difficulty = 1;
         PText _mood;
         int _hype = -1;
         TagRow[] _rows;
@@ -169,6 +173,7 @@ namespace FakeItTillYouCrash.ProjectSetup
             RestoreTag(SectorRow, GameSession.DraftSector);
             RestoreTag(HardwareRow, GameSession.DraftHardware);
             RestoreTag(SoftwareRow, GameSession.DraftSoftware);
+            SelectDifficulty(Difficulty.FromId(GameSession.DraftDifficulty), false);
             UpdateInfo();
             RefreshDerived();
 
@@ -238,12 +243,49 @@ namespace FakeItTillYouCrash.ProjectSetup
             PixelUI.Lbl(root, "HDesc", "TIP: KEEP IT PUNCHY. INVESTORS ONLY SKIM.", FieldX, 194, 1, Pal.Grey);
 
             // hype-o-metre (kozmetik)
-            PixelUI.Block("Line2", root, 10, 210, MwW - 20, 1, Pal.Dim);
-            PixelUI.Lbl(root, "LHype", "HYPE-O-METER", FieldX, 218, 1, Pal.TextLight);
+            PixelUI.Block("Line2", root, 10, 208, MwW - 20, 1, Pal.Dim);
+            PixelUI.Lbl(root, "LHype", "HYPE", FieldX, 214, 1, Pal.TextLight);
             _hypeSegs = new Image[10];
             for (int i = 0; i < 10; i++)
-                _hypeSegs[i] = PixelUI.Block("Hype" + i, root, 100 + i * 10, 219, 8, 9, Pal.Dim);
-            _mood = PixelUI.Lbl(root, "Mood", Moods[0], FieldX, 234, 1, Pal.Grey);
+                _hypeSegs[i] = PixelUI.Block("Hype" + i, root, 44 + i * 10, 215, 8, 9, Pal.Dim);
+            _mood = PixelUI.Lbl(root, "Mood", Moods[0], 150, 214, 1, Pal.Grey);
+
+            // zorluk seçimi
+            PixelUI.Lbl(root, "LDiff", "DIFFICULTY", FieldX, 234, 1, Pal.TextLight);
+            const int dx = 84, dy = 228, dh = 20, gap = 4;
+            int dw = (FieldX + FieldW - dx - gap * 2) / 3;
+            _diffCards = new PixelButton[3];
+            _diffOrigN = new Sprite[3];
+            _diffOrigH = new Sprite[3];
+            _diffSelN = SelectedCardSprite(dw, dh, false);
+            _diffSelH = SelectedCardSprite(dw, dh, true);
+            for (int i = 0; i < 3; i++)
+            {
+                int idx = i;
+                var b = PixelUI.Button(root, "Diff" + i, dx + i * (dw + gap), dy, dw, dh, Difficulty.Labels[i],
+                                       () => SelectDifficulty(idx, true), _audio, Navigation.Mode.Automatic);
+                _diffCards[i] = b;
+                _diffOrigN[i] = b.SpNormal;
+                _diffOrigH[i] = b.SpHover;
+            }
+        }
+
+        void SelectDifficulty(int idx, bool fromPlayer)
+        {
+            if (_leaving) return;
+            _difficulty = Mathf.Clamp(idx, 0, 2);
+            GameSession.DraftDifficulty = Difficulty.Ids[_difficulty];
+            for (int i = 0; i < _diffCards.Length; i++)
+            {
+                bool on = i == _difficulty;
+                var b = _diffCards[i];
+                b.SpNormal = on ? _diffSelN : _diffOrigN[i];
+                b.SpHover = on ? _diffSelH : _diffOrigH[i];
+                b.TextNormal = on ? Pal.Cyan : CardText;
+                b.Refresh();
+            }
+            if (fromPlayer)
+                ShowToast(Difficulty.Blurbs[_difficulty], _difficulty == 0 ? Pal.Green : (_difficulty == 2 ? Pal.Red : Pal.Cyan));
         }
 
         void BuildStep2(Transform root)
@@ -807,7 +849,7 @@ namespace FakeItTillYouCrash.ProjectSetup
             }
 
             string name = _name.Value.Trim();
-            GameSession.StartNewProject(name, _desc.Value.Trim(), SectorRow.Id, HardwareRow.Id, SoftwareRow.Id);
+            GameSession.StartNewProject(name, _desc.Value.Trim(), SectorRow.Id, HardwareRow.Id, SoftwareRow.Id, _difficulty);
             GameSession.ClearDraft();
             _leaving = true;
             Unfocus();

@@ -169,7 +169,7 @@ namespace FakeItTillYouCrash.Core
 
                 // GDD 5: AI hatasıyla sunucu çöküşü
                 if (r.CrisisWeeks > 0) r.CrisisWeeks--;
-                else if (Random.value < so.crisisChance * Mathf.Lerp(1.6f, 0.6f, r.Stability / 100f))
+                else if (Random.value < so.crisisChance * Difficulty.CrisisMult(s.Difficulty) * Mathf.Lerp(1.6f, 0.6f, r.Stability / 100f))
                 {
                     r.CrisisWeeks = 2;
                     r.Crises++;
@@ -180,7 +180,7 @@ namespace FakeItTillYouCrash.Core
                         CrisisPosts[Random.Range(0, CrisisPosts.Length)].Replace("{RIVAL}", so.displayName), -1);
                 }
 
-                r.Progress += 1f / Mathf.Max(1f, so.weeksPerFeature) * Random.Range(0.7f, 1.3f);
+                r.Progress += Difficulty.RivalSpeed(s.Difficulty) / Mathf.Max(1f, so.weeksPerFeature) * Random.Range(0.7f, 1.3f);
                 if (r.Progress >= 1f)
                 {
                     r.Progress -= 1f;

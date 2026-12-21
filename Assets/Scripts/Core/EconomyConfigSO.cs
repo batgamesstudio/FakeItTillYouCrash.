@@ -10,8 +10,8 @@ namespace FakeItTillYouCrash.Core
     public sealed class EconomyConfigSO : ScriptableObject
     {
         [Header("Start")]
-        public double startingCash = 25000;
-        public double creditLimit = 10000;
+        public double startingCash = 40000;
+        public double creditLimit = 15000;
         public int startingUsers = 50;
         [Range(0, 100)] public float startingStability = 70f;
         [Range(0, 100)] public float startingReputation = 50f;
@@ -19,7 +19,7 @@ namespace FakeItTillYouCrash.Core
 
         [Header("Time")]
         [Tooltip("Normal hızda bir haftanın gerçek saniye karşılığı.")]
-        public float secondsPerWeek = 20f;
+        public float secondsPerWeek = 30f;
         [Tooltip("Hızlı mod çarpanı.")]
         public float fastSpeed = 3f;
 
@@ -34,9 +34,9 @@ namespace FakeItTillYouCrash.Core
 
         [Header("Organic growth")]
         [Tooltip("İtibar 50 ve kararlılık 100 iken haftalık yeni kullanıcı.")]
-        public float baseOrganicUsers = 12f;
+        public float baseOrganicUsers = 24f;
         [Tooltip("Mevcut kullanıcıların haftalık tavsiye oranı.")]
-        public float organicGrowthPct = 0.01f;
+        public float organicGrowthPct = 0.008f;
         [Tooltip("Kararlılık 0 iken haftalık kayıp oranının yarısı.")]
         public float churnPct = 0.02f;
 
@@ -75,9 +75,9 @@ namespace FakeItTillYouCrash.Core
 
         [Header("Market (GDD 5)")]
         [Tooltip("Pazardaki toplam potansiyel kullanıcı (= %100).")]
-        public int marketSize = 20000;
+        public int marketSize = 40000;
         [Tooltip("Haftalık göç hızı: puan farkı büyükken kullanıcıların bu oranına kadar daha iyi ürüne geçer.")]
-        [Range(0, 0.5f)] public float migrationRate = 0.10f;
+        [Range(0, 0.5f)] public float migrationRate = 0.06f;
         [Tooltip("Her hafta sahipsiz havuzdan dağıtılan oran (oyuncu + rakipler, çekiciliğe göre).")]
         [Range(0, 0.2f)] public float rivalCaptureRate = 0.03f;
         [Tooltip("Rakiplerin haftalık doğal kullanıcı kaybı (sahipsiz havuza döner).")]

@@ -35,6 +35,7 @@ namespace FakeItTillYouCrash.Core
         public static string DraftSector = "";
         public static string DraftHardware = "";
         public static string DraftSoftware = "";
+        public static string DraftDifficulty = "NORMAL";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
@@ -72,6 +73,12 @@ public static bool HasProject { get { return !string.IsNullOrEmpty(Project.Name)
         public static ProjectProfile StartNewProject(string name, string description,
                                                      string sector, string hardware, string software)
         {
+            return StartNewProject(name, description, sector, hardware, software, Difficulty.Normal);
+        }
+
+        public static ProjectProfile StartNewProject(string name, string description,
+                                                     string sector, string hardware, string software, int difficulty)
+        {
             _project = new ProjectProfile
             {
                 Name = name,
@@ -81,7 +88,7 @@ public static bool HasProject { get { return !string.IsNullOrEmpty(Project.Name)
                 SoftwareCore = software ?? "",
                 CreatedAtUtc = DateTime.UtcNow.ToString("o")
             };
-            _company = CompanySimulation.CreateStart(EconomyConfigSO.Active);
+            _company = CompanySimulation.CreateStart(EconomyConfigSO.Active, difficulty);
             Save();
             SaveCompany();
             PlayerPrefs.SetInt(KHasSave, 1);
@@ -96,6 +103,7 @@ public static bool HasProject { get { return !string.IsNullOrEmpty(Project.Name)
             DraftSector = "";
             DraftHardware = "";
             DraftSoftware = "";
+            DraftDifficulty = "NORMAL";
         }
 
         public static void Save()

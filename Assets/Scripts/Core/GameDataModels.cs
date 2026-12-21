@@ -51,6 +51,8 @@ namespace FakeItTillYouCrash.Core
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta
         public List<float> CashHistory = new List<float>();
 
+        public int Difficulty = 1;                   // 0 KOLAY, 1 NORMAL, 2 ZOR (Core.Difficulty)
+
         // GDD 5: pazar havuzu (MarketManager)
         public int MarketSize;                       // toplam potansiyel kullanıcı (= %100)
         public List<RivalState> Rivals = new List<RivalState>();
@@ -165,11 +167,18 @@ namespace FakeItTillYouCrash.Core
     {
         public static CompanyRuntimeState CreateStart(EconomyConfigSO cfg)
         {
+            return CreateStart(cfg, Difficulty.Normal);
+        }
+
+        public static CompanyRuntimeState CreateStart(EconomyConfigSO cfg, int difficulty)
+        {
             var s = new CompanyRuntimeState
             {
                 Week = 1,
-                Cash = cfg.startingCash,
-                CreditLimit = cfg.creditLimit,
+                Difficulty = difficulty,
+                MarketSize = UnityEngine.Mathf.RoundToInt(cfg.marketSize * FakeItTillYouCrash.Core.Difficulty.MarketMult(difficulty)),
+                Cash = cfg.startingCash * FakeItTillYouCrash.Core.Difficulty.StartCashMult(difficulty),
+                CreditLimit = System.Math.Round(cfg.creditLimit * FakeItTillYouCrash.Core.Difficulty.CreditMult(difficulty) / 1000.0) * 1000.0,
                 Users = cfg.startingUsers,
                 Stability = cfg.startingStability,
                 TechnicalDebt = 0f,

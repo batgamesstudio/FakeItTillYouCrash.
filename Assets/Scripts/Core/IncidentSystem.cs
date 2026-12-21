@@ -80,7 +80,7 @@ namespace FakeItTillYouCrash.Core
             float debt = Mathf.Clamp01(s.TechnicalDebt / 100f);
             float users = Mathf.Clamp01(s.Users / Mathf.Max(1f, cfg.incidentUserScale));
             float rack = s.OfficeItems != null && s.OfficeItems.Contains("ServerRack") ? 0.75f : 1f;   // sunucu rafı yükü dağıtır
-            return Mathf.Clamp01(debt * (0.25f + 0.75f * users) * cfg.incidentMaxChance * rack);
+            return Mathf.Clamp01(debt * (0.25f + 0.75f * users) * cfg.incidentMaxChance * rack * Difficulty.IncidentMult(s.Difficulty));
         }
 
         /// <summary>Zar atar; hata çıktıysa türünü döner (projenin etiketlerine uygun olanlar ağırlıklı).</summary>
