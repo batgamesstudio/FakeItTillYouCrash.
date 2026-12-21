@@ -116,7 +116,7 @@ namespace FakeItTillYouCrash.OS
             int seed = mode == Mode.Puzzle
                 ? (GameSession.Project.Name ?? "").GetHashCode() ^ (s.ModulesShipped * 6151 + s.CodesSolved * 92821)
                 : Random.Range(int.MinValue, int.MaxValue);
-            _pz = CodePuzzle.Generate(seed, s.CodesSolved, GameSession.Lexicon);
+            _pz = CodePuzzle.Generate(seed, mode == Mode.Puzzle ? RdSystem.CodeDifficulty(s) : System.Math.Min(s.CodesSolved, 50), GameSession.Lexicon);
             _mode = mode;
             _pzModule = s.ModulesShipped;
             _solved = false;
@@ -377,10 +377,12 @@ void OnSolved()
             {
                 var s = GameSession.Company;
                 string name = RdSystem.CurrentModuleName();
-                if (_usedAi) RdSystem.RegisterAiUse(s, false, s.CodesSolved);   // gizli teknik borç
+                bool major = RdSystem.IsMajorRelease(s);
+                int ver = RdSystem.NextMajorVersion(s);
+                if (_usedAi) RdSystem.RegisterAiUse(s, false, major ? 10 : s.CodesSolved);   // gizli teknik borç
                 bool shipped = RdSystem.CompleteCode(s);
                 GameSession.SaveCompany();
-                string msg = shipped ? "MODULE SHIPPED: " + name + "  +1 FEATURE"
+                string msg = shipped ? RdSystem.ShipMessage(name, major, ver)
                            : _usedAi ? "AI: CODE DONE. " + RdSystem.AiQuip()
                            : "CODE MERGED! NOW SOLDER THE CIRCUIT.";
                 if (Toast != null) Toast(msg, _usedAi && !shipped ? Pal.Cyan : Pal.Green);

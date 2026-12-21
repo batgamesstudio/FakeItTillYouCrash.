@@ -185,6 +185,9 @@ namespace FakeItTillYouCrash.RnD
         // =====================================================================
         //  ÜRETİM
         // =====================================================================
+        /// <summary>Büyük sürüm (vX.0) kod bulmacası: yalnızca en zor kalıplar, tek doğru kombinasyon.</summary>
+        public const int MajorLevel = 99;
+
         public static CodePuzzle Generate(int seed, int difficulty, PuzzleLexicon lx)
         {
             var rng = new Random(seed);
@@ -196,6 +199,7 @@ namespace FakeItTillYouCrash.RnD
                 else if (d == 1) pz = Guard(rng, lx);
                 else if (d == 2) pz = Count(rng, lx);
                 else if (d == 3) pz = Range(rng, lx);
+                else if (d >= MajorLevel) pz = rng.Next(2) == 0 ? Sum(rng, lx) : Range(rng, lx);   // büyük sürüm
                 else
                 {
                     int pick = rng.Next(4);
@@ -203,7 +207,7 @@ namespace FakeItTillYouCrash.RnD
                 }
                 pz.ComputeExpected();
                 // testler cevabı belirlemeye yetmeli: geçen kombinasyonlar az olmalı
-                if (pz.CountPassingCombos() <= 2) return pz;
+                if (pz.CountPassingCombos() <= (difficulty >= MajorLevel && attempt < 30 ? 1 : 2)) return pz;
             }
             var fallback = Threshold(new Random(seed), lx);
             fallback.ComputeExpected();

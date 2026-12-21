@@ -50,6 +50,7 @@ namespace FakeItTillYouCrash.Core
         // ekip (TeamSystem)
         public int Engineers, Marketers, SecurityStaff, Hires, TeamFeatures;
         public float TeamProgress;
+        public int MajorReleases;                    // çıkarılan büyük sürümler (V2.0, V3.0 ...)
         public List<FeedPost> Feed = new List<FeedPost>();
 
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta

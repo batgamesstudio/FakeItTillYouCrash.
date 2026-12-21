@@ -210,11 +210,15 @@ namespace FakeItTillYouCrash.RnD
             public bool FromChip;
         }
 
-        static readonly int[] Ws = { 6, 7, 8, 8, 9 };
-        static readonly int[] Hs = { 5, 5, 6, 6, 7 };
-        static readonly int[] Ns = { 3, 4, 4, 5, 6 };
-        static readonly int[] MinL = { 3, 3, 4, 4, 4 };
-        static readonly int[] MaxL = { 6, 7, 9, 10, 10 };
+        // son seviye yalnızca büyük sürümler (vX.0) için: daha geniş tahta, daha uzun hatlar
+        static readonly int[] Ws = { 6, 7, 8, 8, 9, 10 };
+        static readonly int[] Hs = { 5, 5, 6, 6, 7, 7 };
+        static readonly int[] Ns = { 3, 4, 4, 5, 6, 6 };
+        static readonly int[] MinL = { 3, 3, 4, 4, 4, 5 };
+        static readonly int[] MaxL = { 6, 7, 9, 10, 10, 13 };
+
+        /// <summary>Büyük sürüm bulmacasının seviyesi; normal modüller bunun altında kalır.</summary>
+        public const int MajorLevel = 5;
 
         static char G(string s) { return string.IsNullOrEmpty(s) ? '?' : s[0]; }
 

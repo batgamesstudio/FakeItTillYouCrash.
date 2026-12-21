@@ -182,7 +182,7 @@ namespace FakeItTillYouCrash.RnD
             int seed = mode == Mode.Puzzle
                 ? (GameSession.Project.Name ?? "").GetHashCode() ^ (s.ModulesShipped * 7919 + s.CircuitsSolved * 104729)
                 : UnityEngine.Random.Range(int.MinValue, int.MaxValue);
-            _pz = CircuitPuzzle.Generate(seed, s.CircuitsSolved, GameSession.Lexicon);
+            _pz = CircuitPuzzle.Generate(seed, mode == Mode.Puzzle ? RdSystem.CircuitDifficulty(s) : System.Math.Min(s.CircuitsSolved, CircuitPuzzle.MajorLevel - 1), GameSession.Lexicon);
             _mode = mode;
             _pzModule = s.ModulesShipped;
             _solveHandled = false;
@@ -358,10 +358,12 @@ void OnSolved()
             {
                 var s = GameSession.Company;
                 string name = RdSystem.CurrentModuleName();
-                if (_usedAi) RdSystem.RegisterAiUse(s, true, s.CircuitsSolved);   // gizli teknik borç
+                bool major = RdSystem.IsMajorRelease(s);
+                int ver = RdSystem.NextMajorVersion(s);
+                if (_usedAi) RdSystem.RegisterAiUse(s, true, major ? 10 : s.CircuitsSolved);   // gizli teknik borç
                 bool shipped = RdSystem.CompleteCircuit(s);
                 GameSession.SaveCompany();
-                string msg = shipped ? "MODULE SHIPPED: " + name + "  +1 FEATURE"
+                string msg = shipped ? RdSystem.ShipMessage(name, major, ver)
                            : _usedAi ? "AI: CIRCUIT DONE. " + RdSystem.AiQuip()
                            : "CIRCUIT SOLDERED! NOW WRITE THE CODE.";
                 if (_toast != null) _toast(msg, _usedAi && !shipped ? Pal.Cyan : Pal.Green);

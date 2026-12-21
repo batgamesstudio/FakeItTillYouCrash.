@@ -36,8 +36,37 @@ namespace FakeItTillYouCrash.Core
             s.AiUses++;
         }
 
+        // ---- büyük sürümler: her 5. modül vX.0 çıkışıdır (daha zor bulmaca, büyük ödül)
+        public const int MajorEvery = 5, MajorFeatures = 3;
+        public const float MajorStability = 8f, MajorReputation = 8f, MajorMarketPct = 0.02f;
+
+        public static bool IsMajorRelease(CompanyRuntimeState s) { return (s.ModulesShipped + 1) % MajorEvery == 0; }
+
+        /// <summary>Sıradaki büyük sürümün numarası (ilk büyük sürüm V2.0).</summary>
+        public static int NextMajorVersion(CompanyRuntimeState s) { return (s.ModulesShipped + 1) / MajorEvery + 1; }
+
+        public static int ModulesToMajor(CompanyRuntimeState s) { return MajorEvery - 1 - s.ModulesShipped % MajorEvery; }
+
+        public static int CircuitDifficulty(CompanyRuntimeState s)
+        {
+            return IsMajorRelease(s) ? FakeItTillYouCrash.RnD.CircuitPuzzle.MajorLevel
+                                     : System.Math.Min(s.CircuitsSolved, FakeItTillYouCrash.RnD.CircuitPuzzle.MajorLevel - 1);
+        }
+
+        public static int CodeDifficulty(CompanyRuntimeState s)
+        {
+            return IsMajorRelease(s) ? FakeItTillYouCrash.RnD.CodePuzzle.MajorLevel : System.Math.Min(s.CodesSolved, 50);
+        }
+
+        public static string ShipMessage(string name, bool major, int version)
+        {
+            return major ? "V" + version + ".0 LAUNCHED! +" + MajorFeatures + " FEATURES, HYPE + NEW USERS"
+                         : "MODULE SHIPPED: " + name + "  +1 FEATURE";
+        }
+
         public static string ModuleName(CompanyRuntimeState s, PuzzleLexicon lx)
         {
+            if (IsMajorRelease(s)) return "V" + NextMajorVersion(s) + ".0 MAJOR RELEASE";
             string[] names =
             {
                 lx.Device + " DRIVER",
@@ -76,8 +105,21 @@ namespace FakeItTillYouCrash.Core
         static bool TryShip(CompanyRuntimeState s)
         {
             if (!s.CircuitDone || !s.CodeDone) return false;
+            bool major = IsMajorRelease(s);
+            int version = NextMajorVersion(s);
             s.ModulesShipped++;
             s.FeatureCount++;
+            if (major)
+            {
+                s.FeatureCount += MajorFeatures - 1;
+                s.MajorReleases++;
+                s.Stability = System.Math.Min(100f, s.Stability + MajorStability);
+                s.Reputation = System.Math.Min(100f, s.Reputation + MajorReputation);
+                int pool = System.Math.Max(0, MarketManager.Unclaimed(s));
+                s.Users += System.Math.Min(pool, (int)(s.MarketSize * MajorMarketPct));
+                string pn = GameSession.Project != null && !string.IsNullOrEmpty(GameSession.Project.Name) ? GameSession.Project.Name.ToUpperInvariant() : "THIS STARTUP";
+                MarketingSystem.AddPost(s, "@TECHCRUNCHY", pn + " V" + version + ".0 IS OUT AND IT IS A BIG ONE. EVERYONE IS TALKING ABOUT IT.", 1);
+            }
             s.Stability = System.Math.Min(100f, s.Stability + ShipStabilityBonus);
             s.CircuitDone = false;
             s.CodeDone = false;

@@ -62,7 +62,7 @@ namespace FakeItTillYouCrash.Core
         public static int RunXp(CompanyRuntimeState s)
         {
             float xp = s.Week * 2f + s.PeakShare * 3f + s.ModulesShipped * 5f + s.Acquisitions * 25f
-                       + s.RoundsWon * 30f + s.IncidentsResolved * 5f + (s.Listed ? 60f : 0f);
+                       + s.RoundsWon * 30f + s.IncidentsResolved * 5f + (s.Listed ? 60f : 0f) + s.MajorReleases * 15f;
             switch (s.EndingId)
             {
                 case "MONOPOLY": xp += 400f; break;
