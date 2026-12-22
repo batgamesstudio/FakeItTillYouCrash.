@@ -35,17 +35,19 @@ namespace FakeItTillYouCrash.Office
             PixelUI.Pic("Hud", frame, HudSprite(), 0, 0, true);
             PixelUI.Lbl(frame, "HudName", projectName, 8, 4, 1, Pal.Cyan);
 
-            PixelUI.Lbl(frame, "HudWeekL", "WEEK", 160, 4, 1, Pal.Grey);
-            _week = PixelUI.Lbl(frame, "HudWeek", " ", 186, 4, 1, Pal.White);
+            // etiket genişliği dile göre değişir: değerler etiketin hemen arkasına yerleşir
+            var wl = PixelUI.Lbl(frame, "HudWeekL", "WEEK", 160, 4, 1, Pal.Grey);
+            _week = PixelUI.Lbl(frame, "HudWeek", " ", 160 + wl.Width + 4, 4, 1, Pal.White);
             _cash = PixelUI.Lbl(frame, "HudCash", " ", 214, 4, 1, Pal.Green);
-            PixelUI.Lbl(frame, "HudUsersL", "USERS", 290, 4, 1, Pal.Grey);
-            _users = PixelUI.Lbl(frame, "HudUsers", " ", 322, 4, 1, Pal.White);
+            var ul = PixelUI.Lbl(frame, "HudUsersL", "USERS", 290, 4, 1, Pal.Grey);
+            _users = PixelUI.Lbl(frame, "HudUsers", " ", 290 + ul.Width + 3, 4, 1, Pal.White);
 
-            PixelUI.Lbl(frame, "HudStabL", "STAB", 386, 4, 1, Pal.Grey);
+            var sl = PixelUI.Lbl(frame, "HudStabL", "STAB", 386, 4, 1, Pal.Grey);
+            int sx = Mathf.Max(412, 386 + Mathf.RoundToInt(sl.Width) + 3);
             _stab = new Image[StabSegs];
             for (int i = 0; i < StabSegs; i++)
-                _stab[i] = PixelUI.Block("HudStab" + i, frame, 412 + i * 5, 6, 4, 7, Pal.Dim);
-            _stabVal = PixelUI.Lbl(frame, "HudStabV", " ", 464, 4, 1, Pal.White);
+                _stab[i] = PixelUI.Block("HudStab" + i, frame, sx + i * 5, 6, 4, 7, Pal.Dim);
+            _stabVal = PixelUI.Lbl(frame, "HudStabV", " ", sx + 52, 4, 1, Pal.White);
 
             _speedLbl = PixelUI.Lbl(frame, "HudSpeed", " ", 0, 4, 1, Pal.Grey);
 

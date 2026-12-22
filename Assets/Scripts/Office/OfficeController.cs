@@ -793,7 +793,7 @@ void BuildHud()
             PixelUI.Block("Border", _eventDlg, 131, 93, 378, 158, Pal.Magenta);
             PixelUI.Block("Face", _eventDlg, 133, 95, 374, 154, Pal.Navy0);
             PixelUI.Lbl(_eventDlg, "K", "DECISION NEEDED", cx, 102, 1, Pal.Grey, null, null, true);
-            string title = GameEvents.TitleOf(s, e);
+            string title = Loc.T(GameEvents.TitleOf(s, e));
             PixelUI.Lbl(_eventDlg, "T", title, cx, 116, title.Length > 28 ? 1 : 2, Pal.Magenta, null, Pal.Ink, true);
             var elines = GameEvents.LinesOf(s, e);
             for (int i = 0; i < elines.Length; i++)
