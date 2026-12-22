@@ -58,7 +58,12 @@ namespace FakeItTillYouCrash.Core
         // rastgele olaylar (EventSystem)
         public string PendingEvent = "", LastEventId = "";
         public int LastEventWeek, EventAge, EventsDecided, EventStaffId;
-        public int ChipCrisisWeeks, CloudDealWeeks, ViralWeeks, PrivacyRiskWeeks;                    // çıkarılan büyük sürümler (V2.0, V3.0 ...)
+        public int ChipCrisisWeeks, CloudDealWeeks, ViralWeeks, PrivacyRiskWeeks;
+
+        // danışman ipuçları (AdvisorSystem): hangi ipucu en son hangi hafta gösterildi
+        public List<string> TipIds = new List<string>();
+        public List<int> TipWeeks = new List<int>();
+        public int LastTipWeek = -99, TipsShown, TipModulesSeen, TipModulesWeek;                    // çıkarılan büyük sürümler (V2.0, V3.0 ...)
         public List<FeedPost> Feed = new List<FeedPost>();
 
         // haftalık nakit geçmişi (banka grafiği), en fazla 26 hafta

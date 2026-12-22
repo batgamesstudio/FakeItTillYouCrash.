@@ -12,9 +12,9 @@ namespace FakeItTillYouCrash.Core
         public static readonly string[] Labels = { "EASY", "NORMAL", "HARD" };
         public static readonly string[] Blurbs =
         {
-            "EASY: MORE CASH, SLOW RIVALS, FEW CRISES",
-            "NORMAL: THE INTENDED STARTUP GRIND",
-            "HARD: LESS CASH, FAST RIVALS, MORE CRISES"
+            "EASY: MORE CASH, SLOW RIVALS, LOTS OF TIPS",
+            "NORMAL: THE INTENDED GRIND, A FEW TIPS",
+            "HARD: LESS CASH, FAST RIVALS, NO TIPS"
         };
 
         public static int FromId(string id)

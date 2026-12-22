@@ -398,6 +398,44 @@ void OnDestroy()
             a.Bubble.anchoredPosition = new Vector2(Mathf.Round(x), -Mathf.Round(y));
         }
 
+        // ---------------- danışman ipuçları (KOLAY: sık, NORMAL: seyrek, ZOR: yok) ----------------
+        RectTransform _tip;
+        float _tipT;
+        const int TipX = 436, TipY = 22, TipW = 198, TipTime = 12;
+
+        void ShowTip(string text)
+        {
+            if (_tip != null) Destroy(_tip.gameObject);
+            var lines = Wrap(text, (TipW - 12) / PixelFont.Advance);
+            int n = Mathf.Min(lines.Count, 5);
+            int h = 18 + n * 11;
+            _tip = PixelUI.Rt("AdvisorTip", _frame, new Vector2(TipX, TipY), new Vector2(TipW, h));
+            var edge = PixelUI.Block("E", _tip, 0, 0, TipW, h, Pal.Ink, true);
+            PixelUI.Block("B", _tip, 1, 1, TipW - 2, h - 2, Pal.Amber);
+            PixelUI.Block("F", _tip, 2, 2, TipW - 4, h - 4, Pal.Navy0);
+            // küçük ampul
+            PixelUI.Block("Bulb", _tip, 6, 4, 5, 5, Pal.Amber);
+            PixelUI.Block("BulbB", _tip, 7, 9, 3, 2, Pal.Grey);
+            PixelUI.Lbl(_tip, "H", "TIP", 15, 5, 1, Pal.Amber);
+            PixelUI.Lbl(_tip, "X", "CLICK TO CLOSE", TipW - 6 - PixelFont.Width("CLICK TO CLOSE", 1), 5, 1, Pal.Dim);
+            for (int i = 0; i < n; i++)
+                PixelUI.Lbl(_tip, "L" + i, lines[i], 6, 17 + i * 11, 1, Pal.TextLight);
+            var relay = edge.gameObject.AddComponent<HotspotRelay>();
+            relay.Click = () => { if (_tip != null) { Destroy(_tip.gameObject); _tip = null; } };
+            _tipT = TipTime;
+            _audio.Hover();
+        }
+
+        void UpdateTip()
+        {
+            if (_tip == null) return;
+            bool hidden = _paused || _leaving || _os.IsVisible || _bench.IsVisible || _staffCard != null || _eventDlg != null || _exitDlg != null;
+            if (_tip.gameObject.activeSelf == hidden) _tip.gameObject.SetActive(!hidden);
+            if (hidden) return;
+            _tipT -= Time.deltaTime;
+            if (_tipT <= 0f) { Destroy(_tip.gameObject); _tip = null; }
+        }
+
         /// <summary>T tuşu: sıradaki çalışanın kartını açar.</summary>
         void CycleStaff()
         {
@@ -953,6 +991,8 @@ void OnWeekAdvanced(WeekReport r)
             ApplyOfficeChanges(r);
             if (r.GameOver) { EndGame(); return; }
             WeekToast(r);
+            string tip = AdvisorSystem.Next(GameSession.Company, r);
+            if (tip != null) ShowTip(tip);
         }
 
         /// <summary>GDD 6.2: haciz ve büyüme ile değişen eşyaları odaya yansıtır.</summary>
@@ -1143,6 +1183,7 @@ void OnWeekAdvanced(WeekReport r)
             UpdateIncident(t);
             UpdatePitchButton(t);
             UpdateStaff(t);
+            UpdateTip();
             UpdateEcon(t);
             UpdateExitButton();
             UpdateEventButton(t);
