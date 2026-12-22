@@ -132,7 +132,8 @@ G('#', "#####/#####/#####/#####/#####/#####/#####");
         
 public static string Normalize(string s)
         {
-            return string.IsNullOrEmpty(s) ? "" : s.ToUpper(TR);
+            // dil desteği: çizilen her metin seçili dile çevrilir (Core.Loc)
+            return string.IsNullOrEmpty(s) ? "" : FakeItTillYouCrash.Core.Loc.T(s).ToUpper(TR);
         }
 
         public static int Width(string text, int scale)

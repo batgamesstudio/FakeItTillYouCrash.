@@ -111,6 +111,7 @@ namespace FakeItTillYouCrash.MainMenu
             BuildTitle();
             BuildMainWindow();
             BuildTaskbar();
+            BuildLanguageButton();
             BuildSettingsModal();
             BuildDocsModal();
             BuildOverlays();
@@ -381,6 +382,13 @@ namespace FakeItTillYouCrash.MainMenu
         }
 
         // ---------------- görev çubuğu ----------------
+        /// <summary>Ana menüde her zaman görünen dil düğmesi (sağ üst).</summary>
+        void BuildLanguageButton()
+        {
+            string lbl = FakeItTillYouCrash.Core.Loc.IsTurkish ? "DİL: TR" : "LANG: EN";
+            MakeButton(_frame, "BtnLangTop", RW - 70, 6, 64, 16, lbl, null, ToggleLanguage, true);
+        }
+
         void BuildTaskbar()
         {
             var bar = Pic("Taskbar", _frame, PixelArt.Taskbar(BarX), 0, 336, true);
@@ -418,7 +426,7 @@ namespace FakeItTillYouCrash.MainMenu
         void BuildSettingsModal()
         {
             RectTransform win;
-            _settingsModal = MakeModal("SettingsModal", 300, 148, "SETTINGS.CFG", out win);
+            _settingsModal = MakeModal("SettingsModal", 300, 176, "SETTINGS.CFG", out win);
 
             Lbl(win, "LFull", "FULLSCREEN", 16, 33, 1, Pal.TextLight);
             _fsBtn = MakeButton(win, "BtnFull", 200, 30, 84, 18, "", null, ToggleFullscreen, true);
@@ -433,7 +441,10 @@ namespace FakeItTillYouCrash.MainMenu
             Lbl(win, "LCrt", "CRT FILTER", 16, 89, 1, Pal.TextLight);
             _crtBtn = MakeButton(win, "BtnCrt", 200, 86, 84, 18, "", null, ToggleCrt, true);
 
-            _settingsClose = MakeButton(win, "BtnClose", 102, 118, 96, 20, "CLOSE", null, CloseModalFromButton, true);
+            Lbl(win, "LLang", "LANGUAGE", 16, 117, 1, Pal.TextLight);
+            MakeButton(win, "BtnLang", 200, 114, 84, 18, FakeItTillYouCrash.Core.Loc.LangNames[FakeItTillYouCrash.Core.Loc.Lang], null, ToggleLanguage, true);
+
+            _settingsClose = MakeButton(win, "BtnClose", 102, 146, 96, 20, "CLOSE", null, CloseModalFromButton, true);
         }
 
         void BuildDocsModal()
@@ -536,6 +547,13 @@ void StartGame(bool cont)
             _crt = !_crt;
             PlayerPrefs.SetInt(KCrt, _crt ? 1 : 0);
             ApplySettings();
+        }
+
+        /// <summary>Dil değiştir (ENGLISH / TÜRKÇE) ve menüyü yeni dille yeniden yükle.</summary>
+        void ToggleLanguage()
+        {
+            FakeItTillYouCrash.Core.Loc.SetLang(1 - FakeItTillYouCrash.Core.Loc.Lang);
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         }
 
         void ChangeVolume(int d)
@@ -713,14 +731,14 @@ void StartGame(bool cont)
         void UpdateTagline(float t, float dt)
         {
             _tagT += dt;
-            string s = Taglines[_tagIdx];
+            string s = FakeItTillYouCrash.Core.Loc.T(Taglines[_tagIdx]);
             const float cps = 26f;
             float typeDur = s.Length / cps;
             if (_tagT > typeDur + 3.2f)
             {
                 _tagIdx = (_tagIdx + 1) % Taglines.Length;
                 _tagT = 0f;
-                s = Taglines[_tagIdx];
+                s = FakeItTillYouCrash.Core.Loc.T(Taglines[_tagIdx]);
                 _tag.Set(s);
                 typeDur = s.Length / cps;
             }

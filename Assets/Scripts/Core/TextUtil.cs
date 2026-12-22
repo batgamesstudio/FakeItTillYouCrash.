@@ -21,6 +21,7 @@ namespace FakeItTillYouCrash.Core
         /// <summary>Kelime kaydırma; satır başına en fazla 'per' karakter.</summary>
         public static List<string> Wrap(string s, int per)
         {
+            s = Loc.T(s);   // satırlara bölmeden önce çevir (Türkçe metin daha uzun olabilir)
             var lines = new List<string>();
             var cur = new StringBuilder();
             if (string.IsNullOrEmpty(s)) { lines.Add(""); return lines; }

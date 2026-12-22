@@ -452,6 +452,7 @@ void OnDestroy()
 
         static List<string> Wrap(string text, int max)
         {
+            text = Loc.T(text);
             var lines = new List<string>();
             string cur = "";
             foreach (var w in (text ?? "").Split(' '))
@@ -504,7 +505,7 @@ void OnDestroy()
             PixelUI.Block("BubE", c, bx, by, bw, 34, Pal.Ink);
             PixelUI.Block("BubF", c, bx + 1, by + 1, bw - 2, 32, BubbleCol);
             PixelUI.Block("BubT", c, bx - 4, by + 8, 5, 5, BubbleCol);
-            var lines = Wrap("\"" + speech + "\"", (bw - 10) / PixelFont.Advance);
+            var lines = Wrap("\"" + Loc.T(speech) + "\"", (bw - 10) / PixelFont.Advance);
             for (int i = 0; i < lines.Count && i < 2; i++)
                 PixelUI.Lbl(c, "Say" + i, lines[i], bx + 5, by + 6 + i * 12, 1, Pal.Ink);
 

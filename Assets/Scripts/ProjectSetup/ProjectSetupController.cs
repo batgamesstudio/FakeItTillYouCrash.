@@ -708,7 +708,7 @@ namespace FakeItTillYouCrash.ProjectSetup
             GameSession.DraftDescription = _desc.Value;
 
             string n = _name.Value.Trim();
-            string shown = n.Length > 0 ? n : "YOUR STARTUP";
+            string shown = n.Length > 0 ? n : Loc.T("YOUR STARTUP");
             if (_avatarSeed != shown)
             {
                 _avatarSeed = shown;
@@ -732,7 +732,7 @@ namespace FakeItTillYouCrash.ProjectSetup
             int bodyMax = PostLines - (tagLines.Count > 0 ? tagLines.Count + 1 : 0);
 
             string d = _desc.Value.Trim();
-            string body = "INTRODUCING " + shown + "! " + (d.Length > 0 ? d : "(YOUR PITCH WILL APPEAR HERE)");
+            string body = Loc.T("INTRODUCING ") + shown + "! " + (d.Length > 0 ? d : Loc.T("(YOUR PITCH WILL APPEAR HERE)"));
             var lines = Wrap(body, PostChars);
             if (lines.Count > bodyMax)
             {
@@ -747,11 +747,20 @@ namespace FakeItTillYouCrash.ProjectSetup
             _postTags.Move(8, PostBodyY + (lines.Count + 1) * LineStep - 4);
 
             var sector = _rows != null ? SectorRow.Chosen : null;
-            string market = sector != null ? "THE " + sector.Label + " MARKET" : "A MARKET";
-            string tk = n.Length > 0
-                ? "BREAKING: '" + n + "' ENTERS " + market + " RULED BY TITANCORE"
-                : "BREAKING: MYSTERY STARTUP SPOTTED IN A TINY ROOM";
-            tk += "  +++  GARAGELABS 'NOT WORRIED'  +++  HYPEAI CORP SERVERS DOWN AGAIN  +++  LEGACYTECH STILL USES FAX  +++";
+            string sectorName = sector != null ? Loc.T(sector.Label) : null;
+            string tk;
+            if (Loc.IsTurkish)
+                tk = n.Length > 0
+                    ? "SON DAKİKA: '" + n + "', TITANCORE'UN HÜKMETTİĞİ " + (sectorName != null ? sectorName + " PAZARINA" : "PAZARA") + " GİRİYOR"
+                    : "SON DAKİKA: KÜÇÜK BİR ODADA GİZEMLİ BİR GİRİŞİM GÖRÜLDÜ";
+            else
+            {
+                string market = sector != null ? "THE " + sector.Label + " MARKET" : "A MARKET";
+                tk = n.Length > 0
+                    ? "BREAKING: '" + n + "' ENTERS " + market + " RULED BY TITANCORE"
+                    : "BREAKING: MYSTERY STARTUP SPOTTED IN A TINY ROOM";
+            }
+            tk += Loc.T("  +++  GARAGELABS 'NOT WORRIED'  +++  HYPEAI CORP SERVERS DOWN AGAIN  +++  LEGACYTECH STILL USES FAX  +++");
             _ticker.Set(tk);
 
             int hype = ComputeHype();
@@ -808,7 +817,7 @@ namespace FakeItTillYouCrash.ProjectSetup
             _lastIdea = i;
             string[] parts = Ideas[i].Split('|');
             _name.Value = parts[0];
-            _desc.Value = parts[1];
+            _desc.Value = Loc.T(parts[1]);   // örnek fikir seçili dilde gelsin
             RenderField(_name);
             RenderField(_desc);
             _caretT = Time.unscaledTime;
