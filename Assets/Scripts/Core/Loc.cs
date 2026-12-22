@@ -55,7 +55,8 @@ namespace FakeItTillYouCrash.Core
             string hit;
             if (Cache.TryGetValue(s, out hit)) return hit;
             EnsureData();
-            string res = Translate(s, 0);
+            // piksel yazı tipinde Â yok: düz A ile yaz
+            string res = Translate(s, 0).Replace('Â', 'A').Replace('â', 'a');
             if (Cache.Count > 6000) Cache.Clear();
             Cache[s] = res;
             return res;
@@ -81,6 +82,8 @@ namespace FakeItTillYouCrash.Core
                 for (int g = m.Groups.Count - 1; g >= 1; g--)
                 {
                     string cap = m.Groups[g].Value;
+                    outp = outp.Replace("{=" + g + "}", cap);   // {=n}: ham değer, çevrilmez (değişken adları vb.)
+                    if (outp.IndexOf("{" + g + "}") < 0) continue;
                     string capTr;
                     if (!_exact.TryGetValue(cap.Trim(), out capTr)) capTr = depth < 2 ? Translate(cap, depth + 1) : cap;
                     outp = outp.Replace("{" + g + "}", capTr);

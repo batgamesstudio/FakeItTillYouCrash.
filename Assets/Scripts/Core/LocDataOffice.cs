@@ -129,7 +129,7 @@ namespace FakeItTillYouCrash.Core
             E("MARKETER", "PAZARLAMACI");
             E("SECURITY", "GÜVENLİKÇİ");
             E("SHIPS SMALL FEATURES ON THEIR OWN", "KENDİ BAŞINA KÜÇÜK ÖZELLİK ÇIKARIR");
-            E("MORE ORGANIC USERS, ADS +15% EACH", "DAHA ÇOK ORGANİK ÜYE, REKLAM KİŞİ BAŞI +%15");
+            E("MORE ORGANIC USERS, ADS +15% EACH", "ORGANİK ÜYE GETİRİR, REKLAM +%15");
             E("CLEANS TECH DEBT, FEWER INCIDENTS", "TEKNİK BORCU TEMİZLER, ARIZA AZALIR");
             E("PUZZLE HINT", "BULMACA İPUCU");
             E("FREE CAMPAIGN", "BEDAVA KAMPANYA");
