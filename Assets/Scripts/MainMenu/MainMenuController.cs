@@ -65,6 +65,10 @@ namespace FakeItTillYouCrash.MainMenu
         CanvasGroup _mainGroup;
         Image _fade;
         GameObject _crtRoot, _settingsModal, _docsModal, _openModal, _lastSelected, _returnSel;
+        // ---- nasıl oynanır rehberi
+        GameObject _tutModal; RectTransform _tutBody; PixelButton _tutPrev, _tutNext, _tutClose; PText _tutNew;
+        int _tutPage;
+        const string KTutSeen = "fityc_tut_seen";
         readonly List<PixelButton> _mainButtons = new List<PixelButton>();
         readonly Dictionary<int, ButtonSet> _btnCache = new Dictionary<int, ButtonSet>();
         PixelButton _contBtn, _fsBtn, _crtBtn, _settingsClose, _docsClose;
@@ -114,6 +118,7 @@ namespace FakeItTillYouCrash.MainMenu
             BuildLanguageButton();
             BuildSettingsModal();
             BuildDocsModal();
+            BuildTutorialModal();
             BuildOverlays();
             BuildFade();
             if (FakeItTillYouCrash.Core.SceneFader.ConsumeArrival())
@@ -349,7 +354,7 @@ namespace FakeItTillYouCrash.MainMenu
         // ---------------- ana pencere ----------------
         void BuildMainWindow()
         {
-            const int wx = 28, wy = 106, ww = 204, wh = 182;
+            const int wx = 28, wy = 100, ww = 204, wh = 210;
             Block("WinShadow", _frame, wx + 4, wy + 4, ww, wh, new Color32(0, 0, 0, 120));
             var win = Rt("MainWindow", _frame, new Vector2(wx, wy), new Vector2(ww, wh));
             var wimg = win.gameObject.AddComponent<Image>();
@@ -365,17 +370,23 @@ namespace FakeItTillYouCrash.MainMenu
 
             var bNew = MakeButton(win, "BtnNew", 14, 26, 176, 22, "NEW GAME", icPlay, () => StartGame(false), false);
             _contBtn = MakeButton(win, "BtnContinue", 14, 54, 176, 22, "CONTINUE", icDisk, () => StartGame(true), false);
-            var bDocs = MakeButton(win, "BtnDocs", 14, 82, 176, 22, "DEVDOCS GUIDE", icTerm, () => OpenModal(_docsModal, _docsClose), false);
-            var bSet = MakeButton(win, "BtnSettings", 14, 110, 176, 22, "SETTINGS", icGear, () => OpenModal(_settingsModal, _settingsClose), false);
-            var bQuit = MakeButton(win, "BtnQuit", 14, 138, 176, 22, "QUIT", icPow, Quit, false);
+            var bTut = MakeButton(win, "BtnTutorial", 14, 82, 176, 22, Tx("HOW TO PLAY", "NASIL OYNANIR"), PixelArt.Icon(TutorialData.IconBook), OpenTutorial, false);
+            if (PlayerPrefs.GetInt(KTutSeen, 0) == 0)
+            {
+                string nw = Tx("NEW", "YENİ");
+                _tutNew = Lbl(bTut.Content, "New", nw, 168 - PixelFont.Width(nw, 1), (22 - 11) / 2, 1, Pal.Amber, null, null, false);
+            }
+            var bDocs = MakeButton(win, "BtnDocs", 14, 110, 176, 22, "DEVDOCS GUIDE", icTerm, () => OpenModal(_docsModal, _docsClose), false);
+            var bSet = MakeButton(win, "BtnSettings", 14, 138, 176, 22, "SETTINGS", icGear, () => OpenModal(_settingsModal, _settingsClose), false);
+            var bQuit = MakeButton(win, "BtnQuit", 14, 166, 176, 22, "QUIT", icPow, Quit, false);
 
-            _mainButtons.AddRange(new[] { bNew, _contBtn, bDocs, bSet, bQuit });
+            _mainButtons.AddRange(new[] { bNew, _contBtn, bTut, bDocs, bSet, bQuit });
             _contBtn.interactable = PlayerPrefs.GetInt(KSave, 0) == 1;
             _contBtn.Refresh();
 
-            Block("FooterLine", win, 10, 161, 184, 1, Pal.Dim);
+            Block("FooterLine", win, 10, 190, 184, 1, Pal.Dim);
             int xp = PlayerPrefs.GetInt(KXp, 0), fore = PlayerPrefs.GetInt(KFore, 0);
-            Lbl(win, "Footer", "XP: " + xp + " | FORECLOSED: " + fore, 14, 166, 1, Pal.Grey);
+            Lbl(win, "Footer", "XP: " + xp + " | FORECLOSED: " + fore, 14, 195, 1, Pal.Grey);
 
             // başlangıçta gizli; sırayla belirir
             foreach (var b in _mainButtons) b.gameObject.SetActive(false);
@@ -459,6 +470,135 @@ namespace FakeItTillYouCrash.MainMenu
             Lbl(win, "DocGoal", "GOAL: 80% MARKET SHARE OR A 500M USD EXIT.", 14, 146, 1, Pal.Amber);
 
             _docsClose = MakeButton(win, "BtnClose", 164, 176, 96, 20, "CLOSE", null, CloseModalFromButton, true);
+        }
+
+        // ---------------- nasıl oynanır rehberi ----------------
+        static string Tx(string en, string tr) { return FakeItTillYouCrash.Core.Loc.IsTurkish ? tr : en; }
+
+        const int TutW = 500, TutH = 270;
+
+        void BuildTutorialModal()
+        {
+            RectTransform win;
+            _tutModal = MakeModal("TutorialModal", TutW, TutH, Tx("HOW_TO_PLAY.EXE", "NASIL_OYNANIR.EXE"), out win);
+            _tutBody = Rt("Body", win, Vector2.zero, new Vector2(TutW, TutH));
+
+            _tutPrev = MakeButton(win, "BtnPrev", 12, TutH - 30, 96, 20, Tx("< BACK", "< GERİ"), null, () => ShowTutPage(_tutPage - 1), true);
+            _tutClose = MakeButton(win, "BtnClose", (TutW - 96) / 2, TutH - 30, 96, 20, Tx("CLOSE", "KAPAT"), null, CloseModalFromButton, true);
+            _tutNext = MakeButton(win, "BtnNext", TutW - 108, TutH - 30, 96, 20, Tx("NEXT >", "İLERİ >"), null, TutNextPressed, true);
+            var nav = new Navigation { mode = Navigation.Mode.Horizontal, wrapAround = true };
+            _tutPrev.navigation = nav; _tutClose.navigation = nav; _tutNext.navigation = nav;
+            ShowTutPage(0);
+        }
+
+        void OpenTutorial()
+        {
+            PlayerPrefs.SetInt(KTutSeen, 1);
+            PlayerPrefs.Save();
+            if (_tutNew != null) { _tutNew.Img.enabled = false; }
+            ShowTutPage(0);
+            OpenModal(_tutModal, _tutNext);
+        }
+
+        void TutNextPressed()
+        {
+            if (_tutPage >= TutorialData.Pages.Length - 1) { CloseModal(); return; }
+            ShowTutPage(_tutPage + 1);
+        }
+
+        Sprite TutIcon(string key, out Color32 col)
+        {
+            col = Pal.Cyan;
+            switch (key)
+            {
+                case "play": col = Pal.Green; return PixelArt.Icon(PixelArt.IconPlay);
+                case "disk": col = Pal.Amber; return PixelArt.Icon(PixelArt.IconDisk);
+                case "term": col = Pal.Cyan; return PixelArt.Icon(PixelArt.IconTerm);
+                case "chip": col = Pal.Green; return PixelArt.Icon(TutorialData.IconChip);
+                case "robot": col = Pal.Magenta; return PixelArt.Icon(TutorialData.IconRobot);
+                case "flag": col = Pal.Amber; return PixelArt.Icon(TutorialData.IconFlag);
+            }
+            FakeItTillYouCrash.OS.OsApp app = null;
+            switch (key)
+            {
+                case "docs": app = new FakeItTillYouCrash.OS.DevDocsApp(); break;
+                case "feedr": app = new FakeItTillYouCrash.OS.FeedrApp(); break;
+                case "market": app = new FakeItTillYouCrash.OS.MarketApp(); break;
+                case "bank": app = new FakeItTillYouCrash.OS.BankApp(); break;
+                case "team": app = new FakeItTillYouCrash.OS.TeamApp(); break;
+            }
+            if (app != null) { col = app.IconColor; return PixelArt.Icon(app.IconRows); }
+            col = Pal.Red;
+            return PixelArt.Icon(TutorialData.IconAlert);
+        }
+
+        void ShowTutPage(int page)
+        {
+            var pages = TutorialData.Pages;
+            _tutPage = Mathf.Clamp(page, 0, pages.Length - 1);
+            var p = pages[_tutPage];
+
+            for (int i = _tutBody.childCount - 1; i >= 0; i--)
+            {
+                var ch = _tutBody.GetChild(i).gameObject;
+                ch.SetActive(false);
+                Destroy(ch);
+            }
+
+            Color32 panel = new Color32(8, 12, 30, 255);
+            // sol sütun: simge + sayfa no + ilerleme noktaları
+            Block("IconPanel", _tutBody, 12, 26, 84, 84, panel);
+            Color32 icol;
+            var spr = TutIcon(p.Icon, out icol);
+            var ic = Pic("Icon", _tutBody, spr, 12 + (84 - 54) / 2f, 26 + (84 - 54) / 2f);
+            ic.rectTransform.sizeDelta = new Vector2(54, 54);
+            ic.color = icol;
+            Lbl(_tutBody, "PageNo", (_tutPage + 1) + " / " + pages.Length, 54, 118, 1, Pal.Grey, null, null, true);
+            int n = pages.Length, dotW = 5, gap = 2;
+            float dx = 12 + (84 - (n * dotW + (n - 1) * gap)) / 2f;
+            for (int i = 0; i < n; i++)
+                Block("Dot" + i, _tutBody, dx + i * (dotW + gap), 132, dotW, 5, i == _tutPage ? Pal.Cyan : (i < _tutPage ? Pal.Grey : Pal.Dim));
+
+            // başlık
+            const int tx = 108;
+            int cols = (TutW - tx - 12) / PixelFont.Advance;
+            string title = p.Title;
+            int tscale = PixelFont.Width(title, 2) <= TutW - tx - 12 ? 2 : 1;
+            Lbl(_tutBody, "Title", title, tx, 26, tscale, Pal.Cyan, null, Pal.Ink);
+            Block("TitleLine", _tutBody, tx, 44, TutW - tx - 12, 1, Pal.Dim);
+
+            // gövde: paragraflar arasında yarım satır boşluk
+            float y = 50;
+            int li = 0;
+            string[] paras = p.Body.Split('\n');
+            for (int pi = 0; pi < paras.Length; pi++)
+            {
+                foreach (var line in FakeItTillYouCrash.Core.TextUtil.Wrap(paras[pi], cols))
+                {
+                    if (y > TutH - 84) break;
+                    Lbl(_tutBody, "L" + (li++), line, tx, y, 1, Pal.TextLight);
+                    y += 11;
+                }
+                y += 4;
+            }
+
+            // yapılacak kutusu
+            int by = TutH - 70;
+            Block("TodoPanel", _tutBody, 12, by, TutW - 24, 32, panel);
+            Block("TodoBar", _tutBody, 12, by, 3, 32, Pal.Amber);
+            Lbl(_tutBody, "TodoHead", Tx("WHAT TO DO", "NE YAPMALI"), 22, by + 5, 1, Pal.Amber);
+            var todo = FakeItTillYouCrash.Core.TextUtil.Wrap(p.Todo, (TutW - 44) / PixelFont.Advance);
+            if (todo.Count > 0) Lbl(_tutBody, "Todo", todo[0], 22, by + 18, 1, Pal.White);
+
+            // düğmeler
+            bool last = _tutPage >= pages.Length - 1;
+            string nl = last ? Tx("DONE", "TAMAM") : Tx("NEXT >", "İLERİ >");
+            _tutNext.Label.Set(nl); _tutNext.LabelShadow.Set(nl);
+            _tutPrev.interactable = _tutPage > 0;
+            _tutPrev.Refresh(); _tutNext.Refresh();
+            if (_openModal == _tutModal && !_tutPrev.interactable && EventSystem.current != null
+                && EventSystem.current.currentSelectedGameObject == _tutPrev.gameObject)
+                Select(_tutNext);
         }
 
         // ---------------- CRT katmanı + toast ----------------
@@ -794,6 +934,21 @@ void StartGame(bool cont)
             {
                 _audio.Back();
                 CloseModal();
+            }
+
+            // rehberde sol/sağ oklar sayfa çevirir
+            if (_openModal != null && _openModal == _tutModal)
+            {
+                bool left, right;
+#if ENABLE_INPUT_SYSTEM
+                left = kb != null && (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame);
+                right = kb != null && (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame);
+#else
+                left = Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A);
+                right = Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D);
+#endif
+                if (left && _tutPage > 0) { _audio.Click(); ShowTutPage(_tutPage - 1); }
+                if (right && _tutPage < TutorialData.Pages.Length - 1) { _audio.Click(); ShowTutPage(_tutPage + 1); }
             }
 
             // fare boşluğa tıklanınca klavye seçimi kaybolmasın

@@ -650,7 +650,7 @@ namespace FakeItTillYouCrash.MainMenu
             p.Rect(14, 13, 4, 4, Pal.Amber);
             PixelFont.Draw(p, 23, 6, "START", Pal.White, 1);
             // pazar payı
-            PixelFont.Draw(p, 78, 7, "PAZAR:", Pal.Grey, 1);
+            PixelFont.Draw(p, 78, 7, "MARKET:", Pal.Grey, 1);
             p.Rect(barX - 1, 7, 242, 10, Pal.Ink);
             int[] off = { 0, 24, 60, 108, 168 };
             int[] wd = { 24, 36, 48, 60, 72 };

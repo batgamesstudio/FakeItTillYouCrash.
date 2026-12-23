@@ -505,7 +505,7 @@ namespace FakeItTillYouCrash.Core
             float prev = s.ShareHistory.Count >= 2 ? s.ShareHistory[s.ShareHistory.Count - 2] : Share(s);
             list.Add(new MarketEntry
             {
-                Name = "YOU", Share = Share(s), Color = Pal.Cyan, IsPlayer = true,
+                Name = Loc.IsTurkish ? "SEN" : "YOU", Share = Share(s), Color = Pal.Cyan, IsPlayer = true,
                 Trait = s.HasIncident ? "SERVERS DOWN!" : "YOUR STARTUP",
                 Score = s.ProductScore, ShareDelta = Share(s) - prev
             });

@@ -15,7 +15,8 @@ namespace FakeItTillYouCrash.Core
         static partial void AddSim()
         {
             // ---------------------------------------------------------------- pazar tablosu
-            E("YOU", "SEN");
+            // "YOU" tek başına çevrilmez (oyun adındaki YOU bozulur); pazar tablosu kendi seçer
+            E("MARKET:", "PAZAR:");
             E("YOUR STARTUP", "GİRİŞİMİN");
             E("SERVERS DOWN!", "SUNUCULAR ÇÖKTÜ!");
             E("ACQUIRED BY YOU", "SENİN OLDU");
